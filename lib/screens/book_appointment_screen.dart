@@ -58,7 +58,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                     radius: 30,
                     backgroundColor: const Color(0xFF06B6D4),
                     child: Text(
-                      widget.doctor['name'][0],
+                      (widget.doctor['name'] != null && widget.doctor['name'].toString().isNotEmpty)
+                          ? widget.doctor['name'][0]
+                          : 'D',
                       style: const TextStyle(color: Colors.white, fontSize: 24),
                     ),
                   ),
@@ -170,10 +172,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => PaymentScreen(
-                              doctorId: widget.doctor['_id'],
-                              doctorName: widget.doctor['name'],
-                              hospitalName: widget.doctor['hospital']['name'],
-                              amount: widget.doctor['consultationFee'],
+                              hospitalName: widget.doctor['hospital']?['name'] ?? widget.doctor['address'] ?? 'Medical Center',
+                              hospitalAddress: widget.doctor['address'] ?? 'Location details not available',
+                              doctorName: widget.doctor['name'] ?? 'Medical Professional',
+                              amount: widget.doctor['consultationFee'] ?? 500,
                               appointmentDate: appointmentDateTime,
                             ),
                           ),

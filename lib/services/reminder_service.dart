@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:alarm/alarm.dart';
 import 'package:alarm/model/volume_settings.dart';
 import 'package:flutter_overlay_window/flutter_overlay_window.dart';
-import 'tts_service.dart';
+import 'xtts_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 
 class ReminderService {
@@ -12,12 +12,12 @@ class ReminderService {
   factory ReminderService() => _instance;
   ReminderService._internal();
 
-  final TTSService _ttsService = TTSService();
+  final XTTSService _xttsService = XTTSService();
   final StreamController<AlarmSettings> _ringStreamController = StreamController<AlarmSettings>.broadcast();
   final Map<int, Timer> _webTimers = {};
 
   Future<void> init({bool isBackground = false}) async {
-    await _ttsService.init();
+    await _xttsService.init();
     if (!kIsWeb) {
       // Alarm.init() is called in main and background service, safe to call multiple times
       await Alarm.init(); 
@@ -195,7 +195,7 @@ class ReminderService {
 
   Future<void> stopReminder(int id) async {
     debugPrint('🛑 Stopping reminder $id');
-    await _ttsService.stop();
+    await _xttsService.stop();
     if (!kIsWeb) await FlutterOverlayWindow.closeOverlay();
     
     if (kIsWeb) {
@@ -216,7 +216,7 @@ class ReminderService {
 
   Future<void> stopAll() async {
     debugPrint('🛑 Stopping ALL reminders');
-    await _ttsService.stop();
+    await _xttsService.stop();
     await FlutterOverlayWindow.closeOverlay();
     
     if (!kIsWeb) {
@@ -243,11 +243,11 @@ class ReminderService {
   }
 
   Future<void> speak(String text) async {
-    await _ttsService.speak(text);
+    await _xttsService.speak(text);
   }
 
   Future<void> stopSpeaking() async {
-    await _ttsService.stop();
+    await _xttsService.stop();
   }
 
   Future<bool> isRinging(int id) async {

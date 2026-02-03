@@ -5,6 +5,7 @@ import 'home_screen.dart';
 import 'permission_setup_screen.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:lottie/lottie.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -56,11 +57,11 @@ class _SplashScreenState extends State<SplashScreen> {
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
                 colors: isDark 
-                  ? [Colors.black, const Color(0xFF2D1B4E)] 
-                  : [const Color(0xFF9C27B0), const Color(0xFFE040FB)],
+                  ? [const Color(0xFF0F172A), const Color(0xFF1E1B4B)] 
+                  : [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary.withBlue(220)],
               ),
             ),
             child: Column(
@@ -69,48 +70,40 @@ class _SplashScreenState extends State<SplashScreen> {
                 const Spacer(),
                 // App Logo
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  height: 250,
+                  width: 250,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.15),
+                    color: Colors.white.withOpacity(0.05),
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.1),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      ),
-                    ],
                   ),
-                  child: Image.asset(
-                    'assets/app_icon.png',
-                    height: 180,
-                    width: 180,
+                  child: Lottie.asset(
+                    'assets/lottie/loading.json',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) => const Icon(Icons.favorite, color: Colors.white, size: 80),
                   ),
                 ),
                 const SizedBox(height: 30),
                 
                 // Title
-                const Text(
+                Text(
                   'MoodMoji',
-                  style: TextStyle(
-                    fontSize: 42,
-                    fontWeight: FontWeight.bold,
+                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
                     color: Colors.white,
-                    letterSpacing: 1.5,
-                    fontFamily: 'Roboto',
+                    letterSpacing: -2,
                   ),
                 ),
                 const SizedBox(height: 12),
                 
                 // Subtitle
-                const Text(
-                  'Your Mental Health\nCompanion',
+                Text(
+                  l10n.translate('your_mental_health_companion') ?? 'Your Mental Health Companion',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 20,
-                    color: Colors.white,
+                    fontSize: 18,
+                    color: Colors.white.withOpacity(0.8),
                     fontWeight: FontWeight.w500,
-                    height: 1.2,
+                    letterSpacing: 0.5,
                   ),
                 ),
                 

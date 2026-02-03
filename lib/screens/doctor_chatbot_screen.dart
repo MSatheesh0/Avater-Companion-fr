@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../constants.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:iconsax/iconsax.dart';
+import 'dart:ui';
 
 class DoctorChatbotScreen extends StatefulWidget {
   final String doctorId;
@@ -157,23 +160,40 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Chat with ${widget.doctorName}'),
+            Text(
+              'Dr. ${widget.doctorName}',
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+            ),
             const Text(
-              'AI Assistant',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+              'AI Medical Assistant',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, letterSpacing: 0.5),
             ),
           ],
         ),
-        backgroundColor: isDark ? Colors.black : const Color(0xFF3B82F6),
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        flexibleSpace: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.7)),
+          ),
+        ),
       ),
       body: Container(
         decoration: BoxDecoration(
-          color: isDark ? Colors.black : const Color(0xFFDCEEFF),
+          gradient: LinearGradient(
+            colors: [
+              Theme.of(context).colorScheme.primary.withOpacity(0.05),
+              Theme.of(context).colorScheme.surface,
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
         ),
         child: Column(
           children: [
@@ -181,7 +201,12 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
             Expanded(
               child: ListView.builder(
                 controller: _scrollController,
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.only(
+                  left: 16,
+                  right: 16,
+                  top: MediaQuery.of(context).padding.top + kToolbarHeight + 16,
+                  bottom: 16,
+                ),
                 itemCount: _messages.length,
                 itemBuilder: (context, index) {
                   final message = _messages[index];
@@ -205,11 +230,11 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
                       child: Row(
                         children: [
                           SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF3B82F6)),
+                            width: 30,
+                            height: 30,
+                            child: Lottie.asset(
+                              'assets/lottie/loading.json',
+                              fit: BoxFit.contain,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -225,54 +250,53 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
               ),
 
             // Input Area
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  top: BorderSide(color: Colors.grey.withOpacity(0.2)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      style: const TextStyle(color: Colors.black),
-                      decoration: InputDecoration(
-                        hintText: 'Ask about the doctor...',
-                        hintStyle: TextStyle(color: Colors.grey),
-                        filled: true,
-                        fillColor: Colors.grey[100],
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(25),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
-                      ),
-                      maxLines: null,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
+            Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 16, left: 16, right: 16, top: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+                      color: Theme.of(context).cardColor.withOpacity(0.8),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: Colors.white.withOpacity(0.2)),
                     ),
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.send,
-                        color: isDark ? Colors.black : const Color(0xFF3B82F6),
-                      ),
-                      onPressed: _isSending ? null : _sendMessage,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _messageController,
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                            decoration: InputDecoration(
+                              hintText: 'Ask about the doctor...',
+                              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                              filled: false,
+                              border: Border.none,
+                              enabledBorder: Border.none,
+                              focusedBorder: Border.none,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                            ),
+                            maxLines: null,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _sendMessage(),
+                          ),
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Iconsax.send_1, color: Colors.white, size: 20),
+                            onPressed: _isSending ? null : _sendMessage,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -282,53 +306,80 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
   }
 
   Widget _buildMessageBubble(ChatMessage message) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final surfaceColor = Theme.of(context).colorScheme.surface;
+    final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Row(
         mainAxisAlignment:
             message.isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!message.isUser) ...[
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: Color(0xFF3B82F6),
-              child: const Icon(Icons.smart_toy, size: 18, color: Colors.white),
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              height: 30,
+              width: 30,
+              decoration: BoxDecoration(
+                color: primaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: Lottie.asset(
+                  'assets/lottie/loading.json',
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Icon(Iconsax.copy_success, size: 14, color: primaryColor),
+                ),
+              ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
           ],
           Flexible(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
               decoration: BoxDecoration(
                 color: message.isUser
-                    ? const Color(0xFF3B82F6)
+                    ? primaryColor
                     : message.isEmergency
-                        ? Colors.red.withOpacity(0.9)
+                        ? Colors.red[400]
                         : message.isError
-                            ? Colors.orange.withOpacity(0.9)
-                            : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: message.isEmergency
-                    ? Border.all(color: Colors.red, width: 2)
-                    : null,
+                            ? Colors.orange[400]
+                            : Theme.of(context).cardColor,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(20),
+                  topRight: const Radius.circular(20),
+                  bottomLeft: Radius.circular(message.isUser ? 20 : 4),
+                  bottomRight: Radius.circular(message.isUser ? 4 : 20),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (message.isEmergency)
                     const Padding(
-                      padding: EdgeInsets.only(bottom: 8),
+                      padding: EdgeInsets.only(bottom: 6),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.warning, color: Colors.white, size: 20),
-                          SizedBox(width: 8),
+                          Icon(Iconsax.warning_2, color: Colors.white, size: 14),
+                          SizedBox(width: 4),
                           Text(
                             'EMERGENCY',
                             style: TextStyle(
                               color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 10,
+                              letterSpacing: 1,
                             ),
                           ),
                         ],
@@ -337,20 +388,23 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
                   Text(
                     message.text,
                     style: TextStyle(
-                      color: message.isUser
+                      color: message.isUser || message.isEmergency || message.isError
                           ? Colors.white
-                          : Colors.black,
+                          : onSurfaceColor,
                       fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     _formatTime(message.timestamp),
                     style: TextStyle(
-                      color: message.isUser
-                          ? Colors.white70
-                          : Colors.black54,
-                      fontSize: 11,
+                      color: message.isUser || message.isEmergency || message.isError
+                          ? Colors.white.withOpacity(0.7)
+                          : onSurfaceColor.withOpacity(0.4),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -358,11 +412,14 @@ class _DoctorChatbotScreenState extends State<DoctorChatbotScreen> {
             ),
           ),
           if (message.isUser) ...[
-            const SizedBox(width: 8),
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: Colors.grey[300],
-              child: const Icon(Icons.person, size: 18, color: Colors.grey),
+            const SizedBox(width: 10),
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              child: CircleAvatar(
+                radius: 14,
+                backgroundColor: primaryColor.withOpacity(0.1),
+                child: Icon(Iconsax.user, size: 14, color: primaryColor),
+              ),
             ),
           ],
         ],

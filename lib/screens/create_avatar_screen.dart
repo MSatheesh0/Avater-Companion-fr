@@ -27,18 +27,50 @@ class _CreateAvatarScreenState extends State<CreateAvatarScreen> {
     setState(() => _isSaving = true);
     try {
       final token = await _storage.read(key: 'jwt_token');
-      final response = await http.post(
-        Uri.parse(ApiConstants.baseAvatarsUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'x-auth-token': token ?? '',
-        },
-        body: jsonEncode({
-          'name': AppLocalizations.of(context).translate('my_new_avatar'),
-          'url': imageUrl,
-          'config': {'source': 'readyplayerme'}
-        }),
-      );
+          
+          // Automatic Gender Detection
+          String gender = 'female';
+          
+          try {
+            // 1. Fast check: URL text
+            if (imageUrl.toLowerCase().contains('masculine') || imageUrl.toLowerCase().contains('male')) {
+                 if (!imageUrl.toLowerCase().contains('female')) {
+                   gender = 'male';
+                 }
+            } else {
+                 // 2. Accurate check: Fetch Metadata
+                 // Convert .glb URL to .json to get metadata
+                 final metadataUrl = imageUrl.replaceAll('.glb', '.json');
+                 final metaRes = await http.get(Uri.parse(metadataUrl));
+                 
+                 if (metaRes.statusCode == 200) {
+                     final meta = jsonDecode(metaRes.body);
+                     // Check 'outfitGender' (common in RPM v2) or 'gender'
+                     final detected = (meta['outfitGender'] ?? meta['gender'] ?? '').toString().toLowerCase();
+                     debugPrint("RPM Metadata Gender: $detected");
+                     
+                     if (detected == 'masculine' || detected == 'male') {
+                       gender = 'male';
+                     }
+                 }
+            }
+          } catch (e) {
+             debugPrint("Gender detection failed: $e");
+          }
+
+          final response = await http.post(
+            Uri.parse(ApiConstants.baseAvatarsUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-auth-token': token ?? '',
+            },
+            body: jsonEncode({
+              'name': AppLocalizations.of(context).translate('my_new_avatar'),
+              'url': imageUrl,
+              'gender': gender,
+              'config': {'source': 'readyplayerme'}
+            }),
+          );
 
       if (response.statusCode == 201) {
         if (mounted) {

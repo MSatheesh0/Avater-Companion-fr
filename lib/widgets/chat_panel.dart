@@ -4,13 +4,16 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../constants.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:iconsax/iconsax.dart';
+import 'dart:ui';
+import 'package:lottie/lottie.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../services/tts_service.dart';
+import '../services/xtts_service.dart';
 import '../screens/voice_selection_screen.dart';
 import '../screens/analysis_screen.dart';
 import '../services/localization_service.dart';
@@ -45,7 +48,7 @@ class _ChatPanelState extends State<ChatPanel> {
   final _storage = const FlutterSecureStorage();
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
-  final TTSService _ttsService = TTSService();
+  final XTTSService _xttsService = XTTSService();
   
   List<dynamic> _conversations = [];
   List<dynamic> _messages = [];
@@ -87,15 +90,14 @@ class _ChatPanelState extends State<ChatPanel> {
   }
 
   Future<void> _initVoice() async {
-    await _ttsService.init();
+    await _xttsService.init();
     setState(() {
-      _isVoiceReplyEnabled = _ttsService.ttsEnabledForChatbot;
+      _isVoiceReplyEnabled = true; // XTTS doesn't have ttsEnabledForChatbot setting
     });
   }
 
   Future<void> _toggleVoiceReply() async {
     setState(() => _isVoiceReplyEnabled = !_isVoiceReplyEnabled);
-    await _ttsService.updateSettings(ttsEnabledForChatbot: _isVoiceReplyEnabled);
   }
 
   void _initSpeech() async {
@@ -347,7 +349,7 @@ class _ChatPanelState extends State<ChatPanel> {
         widget.onMessageSent(fullResponse, currentAction, currentEmotion, currentSpeed, currentEyeState);
         
         if (_isVoiceReplyEnabled) {
-          _ttsService.speak(fullResponse);
+          _xttsService.speak(fullResponse);
         }
         client.close();
       }, onError: (e) {
@@ -757,14 +759,20 @@ class _ChatPanelState extends State<ChatPanel> {
                           children: [
                             // AI Avatar
                             Container(
-                              padding: const EdgeInsets.all(1),
+                              height: 42,
+                              width: 42,
+                              padding: const EdgeInsets.all(2),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(color: (isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB)).withOpacity(0.3), width: 1),
                               ),
-                              child: const CircleAvatar(
-                                radius: 16,
-                                backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=Felix'),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: Lottie.asset(
+                                  'assets/lottie/loading.json',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.smart_toy_rounded, color: Colors.blue),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -797,119 +805,108 @@ class _ChatPanelState extends State<ChatPanel> {
                               ),
                             ),
                             // Action Buttons
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // Voice Toggle
-                                IconButton(
-                                  constraints: const BoxConstraints(),
-                                  padding: const EdgeInsets.all(4),
-                                  icon: Icon(
-                                    _isVoiceReplyEnabled ? Icons.volume_up : Icons.volume_off,
-                                    color: _isVoiceReplyEnabled ? (isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB)) : (isDark || widget.headerColor != null ? Colors.white60 : Colors.grey),
-                                    size: 20,
-                                  ),
-                                  onPressed: _toggleVoiceReply,
-                                  tooltip: l10n.translate('voice_reply'),
-                                ),
-                                // Voice Selection (Only if enabled)
-                                if (_isVoiceReplyEnabled)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: (isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB)).withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Voice Toggle
                                   IconButton(
                                     constraints: const BoxConstraints(),
                                     padding: const EdgeInsets.all(4),
-                                    icon: Icon(Icons.record_voice_over, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 20),
-                                    onPressed: () => Navigator.of(context).push(
-                                      MaterialPageRoute(builder: (context) => const VoiceSelectionScreen()),
+                                    icon: Icon(
+                                      _isVoiceReplyEnabled ? Iconsax.volume_high : Iconsax.volume_slash,
+                                      color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB),
+                                      size: 18,
                                     ),
-                                    tooltip: l10n.translate('select_voice'),
+                                    onPressed: _toggleVoiceReply,
                                   ),
-                                // New Chat
-                                IconButton(
-                                  constraints: const BoxConstraints(),
-                                  padding: const EdgeInsets.all(4),
-                                  icon: Icon(Icons.add_circle_outline, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 20),
-                                  onPressed: _createNewChat,
-                                  tooltip: l10n.translate('new_chat'),
-                                ),
-                                // History
-                                IconButton(
-                                  constraints: const BoxConstraints(),
-                                  padding: const EdgeInsets.all(4),
-                                  icon: Icon(
-                                    _isHistoryView ? Icons.chat_outlined : Icons.history,
-                                    color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB),
-                                    size: 20,
+                                  // New Chat
+                                  IconButton(
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(4),
+                                    icon: Icon(Iconsax.add_circle, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 18),
+                                    onPressed: _createNewChat,
                                   ),
-                                  onPressed: () {
-                                    setState(() {
-                                      _isHistoryView = !_isHistoryView;
-                                      if (_isHistoryView) {
-                                        _fetchConversations(autoSelect: false);
+                                  // History
+                                  IconButton(
+                                    constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(4),
+                                    icon: Icon(
+                                      _isHistoryView ? Iconsax.messages_1 : Iconsax.clock,
+                                      color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB),
+                                      size: 18,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _isHistoryView = !_isHistoryView;
+                                        if (_isHistoryView) {
+                                          _fetchConversations(autoSelect: false);
+                                        }
+                                      });
+                                    },
+                                  ),
+                                  // More Menu
+                                  PopupMenuButton<String>(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: Icon(Iconsax.more, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 18),
+                                    onSelected: (value) {
+                                      if (value == 'download') _downloadChat();
+                                      if (value == 'share') _shareChat();
+                                      if (value == 'analysis') {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(builder: (context) => const AnalysisScreen()),
+                                        );
                                       }
-                                    });
-                                  },
-                                  tooltip: _isHistoryView ? l10n.translate('back_to_chat') : l10n.translate('chat_history'),
-                                ),
-                                // More Menu (Download & Share)
-                                PopupMenuButton<String>(
-                                  padding: const EdgeInsets.all(4),
-                                  constraints: const BoxConstraints(),
-                                  icon: Icon(Icons.more_vert, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 20),
-                                  onSelected: (value) {
-                                    if (value == 'download') _downloadChat();
-                                    if (value == 'share') _shareChat();
-                                    if (value == 'analysis') {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute(builder: (context) => const AnalysisScreen()),
-                                      );
-                                    }
-                                  },
-                                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                                  PopupMenuItem<String>(
-                                    value: 'analysis',
-                                    child: ListTile(
-                                      leading: Icon(Icons.analytics_outlined, color: isDark ? Colors.blue[300]! : const Color(0xFF2563EB)),
-                                      title: Text(l10n.translate('view_analysis')),
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                    ),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: 'download',
-                                    child: ListTile(
-                                      leading: Icon(Icons.download_outlined, color: isDark ? Colors.blue[300]! : const Color(0xFF2563EB)),
-                                      title: Text(l10n.translate('download_chat')),
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                    ),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: 'share',
-                                    child: ListTile(
-                                      leading: Icon(Icons.share_outlined, color: isDark ? Colors.blue[300]! : const Color(0xFF2563EB)),
-                                      title: Text(l10n.translate('share_chat')),
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                    ),
+                                    },
+                                    itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                                      PopupMenuItem<String>(
+                                        value: 'analysis',
+                                        child: ListTile(
+                                          leading: const Icon(Iconsax.graph, color: Color(0xFF6366F1)),
+                                          title: Text(l10n.translate('view_analysis')),
+                                          dense: true,
+                                        ),
+                                      ),
+                                      PopupMenuItem<String>(
+                                        value: 'download',
+                                        child: ListTile(
+                                          leading: const Icon(Iconsax.document_download, color: Color(0xFF6366F1)),
+                                          title: Text(l10n.translate('download_chat')),
+                                          dense: true,
+                                        ),
+                                      ),
+                                      PopupMenuItem<String>(
+                                        value: 'share',
+                                        child: ListTile(
+                                          leading: const Icon(Iconsax.share, color: Color(0xFF6366F1)),
+                                          title: Text(l10n.translate('share_chat')),
+                                          dense: true,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
-                          const SizedBox(width: 4),
-                          // Close Button
-                          IconButton(
-                            constraints: const BoxConstraints(),
-                            padding: const EdgeInsets.all(4),
-                            icon: Icon(Icons.close, color: isDark ? Colors.blue[300]! : const Color(0xFF2563EB), size: 20),
-                            onPressed: widget.onClose,
-                          ),
-                        ],
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(4),
+                              icon: Icon(Iconsax.close_circle, color: isDark || widget.headerColor != null ? Colors.white : const Color(0xFF2563EB), size: 20),
+                              onPressed: widget.onClose,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  ),
-
+                
               // Messages Area or History View
               Expanded(
                 child: _isHistoryView
@@ -931,37 +928,61 @@ class _ChatPanelState extends State<ChatPanel> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     if (isAi) ...[
-                                      const CircleAvatar(
-                                        radius: 18,
-                                        backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=Felix'),
+                                      Container(
+                                        height: 36,
+                                        width: 36,
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(18),
+                                          child: Lottie.asset(
+                                            'assets/lottie/loading.json',
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.smart_toy_rounded, color: Colors.blue),
+                                          ),
+                                        ),
                                       ),
                                       const SizedBox(width: 10),
                                     ],
                                     Flexible(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                                        decoration: BoxDecoration(
-                                          color: isAi 
-                                              ? (isDark ? Colors.grey[800]! : Colors.white)
-                                              : (isDark ? Colors.blue[700]! : const Color(0xFF2563EB)),
-                                          borderRadius: BorderRadius.circular(22).copyWith(
-                                            topLeft: isAi ? const Radius.circular(4) : const Radius.circular(22),
-                                            topRight: !isAi ? const Radius.circular(4) : const Radius.circular(22),
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                                              blurRadius: 5,
-                                              offset: const Offset(0, 2),
-                                            )
-                                          ],
-                                        ),
-                                        child: Text(
-                                          msg['message'],
-                                          style: TextStyle(
-                                            color: isAi ? (isDark ? Colors.white : const Color(0xFF1F2937)) : Colors.white,
-                                            fontSize: 16,
-                                            height: 1.4,
+                                      child: TweenAnimationBuilder<double>(
+                                        tween: Tween(begin: 0.0, end: 1.0),
+                                        duration: const Duration(milliseconds: 400),
+                                        curve: Curves.easeOutBack,
+                                        builder: (context, value, childWidget) => Transform.scale(
+                                          scale: value,
+                                          alignment: isAi ? Alignment.bottomLeft : Alignment.bottomRight,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                            decoration: BoxDecoration(
+                                              color: isAi 
+                                                  ? Theme.of(context).cardColor
+                                                  : Theme.of(context).colorScheme.primary,
+                                              borderRadius: BorderRadius.only(
+                                                topLeft: const Radius.circular(20),
+                                                topRight: const Radius.circular(20),
+                                                bottomLeft: Radius.circular(isAi ? 4 : 20),
+                                                bottomRight: Radius.circular(isAi ? 20 : 4),
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black.withOpacity(0.05),
+                                                  blurRadius: 12,
+                                                  offset: const Offset(0, 4),
+                                                )
+                                              ],
+                                            ),
+                                            child: Text(
+                                              msg['message'],
+                                              style: TextStyle(
+                                                color: isAi ? Theme.of(context).colorScheme.onSurface : Colors.white,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w500,
+                                                height: 1.4,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -975,94 +996,75 @@ class _ChatPanelState extends State<ChatPanel> {
               ),
 
               // Input Area
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.grey[900]!.withOpacity(0.9) : Colors.white.withOpacity(0.8),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(30),
-                    topRight: Radius.circular(30),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: (isDark ? Colors.black : const Color(0xFF2563EB)).withOpacity(isDark ? 0.3 : 0.05),
-                      blurRadius: 20,
-                      offset: const Offset(0, -5),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    // Settings Icon (Now opens Mode Selection)
-                    Container(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(28),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                       decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isDark ? Colors.grey[800] : const Color(0xFFBFDBFE),
+                        color: Theme.of(context).cardColor.withOpacity(0.85),
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: Colors.white.withOpacity(0.1)),
                       ),
-                      child: IconButton(
-                        icon: Icon(Icons.settings, color: isDark ? Colors.blue[300]! : const Color(0xFF2563EB)),
-                        onPressed: _showModeSelection,
-                        tooltip: l10n.translate('select_mode'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Input Field
-                    Expanded(
-                      child: Container(
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.grey[800]!.withOpacity(0.5) : const Color(0xFFBFDBFE).withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(25),
-                        ),
-                        child: TextField(
-                          controller: _messageController,
-                          style: TextStyle(color: isDark ? Colors.white : const Color(0xFF1F2937)),
-                          decoration: InputDecoration(
-                            hintText: l10n.translate('type_message'),
-                            hintStyle: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF6B7280)),
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        children: [
+                          // Mode Selection Button
+                          IconButton(
+                            icon: Icon(Iconsax.setting_4, color: Theme.of(context).colorScheme.primary),
+                            onPressed: _showModeSelection,
                           ),
-                          onSubmitted: (_) => _sendMessage(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Mic Button
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: _isListening ? Colors.redAccent.withOpacity(0.2) : (isDark ? Colors.grey[800] : const Color(0xFFBFDBFE)),
-                      ),
-                      child: IconButton(
-                        icon: Icon(
-                          _isListening ? Icons.mic : Icons.mic_none,
-                          color: _isListening ? Colors.redAccent : (isDark ? Colors.blue[300]! : const Color(0xFF2563EB)),
-                        ),
-                        onPressed: _isListening ? _stopListening : _startListening,
-                        tooltip: _isListening ? l10n.translate('stop_listening') : l10n.translate('start_listening'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Send Button
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isDark ? Colors.blue[700] : const Color(0xFF2563EB),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isDark ? Colors.blue[700]! : const Color(0xFF2563EB)).withOpacity(0.3),
-                            blurRadius: 10,
-                            spreadRadius: 1,
+                          
+                          // Input Field
+                          Expanded(
+                            child: TextField(
+                              controller: _messageController,
+                              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                              decoration: InputDecoration(
+                                hintText: l10n.translate('type_message'),
+                                hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                                border: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              onSubmitted: (_) => _sendMessage(),
+                            ),
+                          ),
+                          
+                          // Mic Button
+                          IconButton(
+                            icon: Icon(
+                              _isListening ? Iconsax.microphone_2 : Iconsax.microphone,
+                              color: _isListening ? Colors.redAccent : Theme.of(context).colorScheme.primary,
+                            ),
+                            onPressed: _isListening ? _stopListening : _startListening,
+                          ),
+                          
+                          // Send Button
+                          GestureDetector(
+                            onTap: _sendMessage,
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(Iconsax.send_1, color: Colors.white, size: 20),
+                            ),
                           ),
                         ],
                       ),
-                      child: IconButton(
-                        icon: const Icon(Icons.send, color: Colors.white),
-                        onPressed: _sendMessage,
-                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ],

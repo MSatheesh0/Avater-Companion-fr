@@ -4,9 +4,12 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../constants.dart';
-import '../services/tts_service.dart';
+import '../services/xtts_service.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:iconsax/iconsax.dart';
+import 'dart:ui';
+import 'package:lottie/lottie.dart';
 
 class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
@@ -17,7 +20,7 @@ class AnalysisScreen extends StatefulWidget {
 
 class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProviderStateMixin {
   final _storage = const FlutterSecureStorage();
-  final TTSService _ttsService = TTSService();
+  final XTTSService _xttsService = XTTSService();
   bool _isLoading = true;
   Map<String, dynamic>? _data;
   String _selectedRange = '7days';
@@ -52,7 +55,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
       }
     });
     _fetchData();
-    _ttsService.init();
+    _xttsService.init();
   }
 
 
@@ -92,7 +95,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
     final l10n = AppLocalizations.of(context);
 
     if (_isSpeaking) {
-      await _ttsService.stop();
+      await _xttsService.stop();
       setState(() => _isSpeaking = false);
       return;
     }
@@ -115,12 +118,12 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
         "$emotionSummary";
 
     setState(() => _isSpeaking = true);
-    await _ttsService.speak(summary);
+    await _xttsService.speak(summary);
   }
 
   @override
   void dispose() {
-    _ttsService.stop();
+    _xttsService.stop();
     _tabController.dispose();
     _pageController.dispose();
     super.dispose();
@@ -133,30 +136,36 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
     final ranges = _getRanges(l10n);
 
     return Scaffold(
-      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF3E5F5),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         title: Text(
           _selectedModel == 'Mental Health' 
               ? l10n.translate('mental_health_analysis') 
               : '${l10n.translate(_selectedModel.toLowerCase().replaceAll(' ', '_'))} ${l10n.translate('analysis')}',
-          style: TextStyle(color: isDark ? Colors.white : Colors.white)
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20, letterSpacing: -0.5),
         ),
-        backgroundColor: isDark ? Colors.grey[900] : const Color(0xFF9C27B0),
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.white),
+        flexibleSpace: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.7)),
+          ),
+        ),
         actions: [
           IconButton(
-            icon: Icon(_isSpeaking ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+            icon: Icon(_isSpeaking ? Iconsax.stop_circle : Iconsax.volume_high),
             onPressed: _readSummary,
-            tooltip: _isSpeaking ? 'Stop Reading' : 'Read Summary',
           ),
         ],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          indicatorColor: Colors.white,
-          labelColor: isDark ? Colors.white : Colors.white,
-          unselectedLabelColor: isDark ? Colors.white54 : Colors.white70,
+          indicatorColor: Theme.of(context).colorScheme.primary,
+          indicatorWeight: 4,
+          labelColor: Theme.of(context).colorScheme.primary,
+          unselectedLabelColor: Theme.of(context).hintColor,
+          dividerColor: Colors.transparent,
           tabs: _models.map((model) => Tab(text: model)).toList(),
         ),
       ),
@@ -166,6 +175,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
           return Column(
             children: [
               // Filters
+              SizedBox(height: MediaQuery.of(context).padding.top + kToolbarHeight + 48 + 10), // status bar + app bar + tab bar + spacing
               Container(
                 height: 60,
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -182,13 +192,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
                       label: Text(label),
                       selected: isSelected,
                       onSelected: (_) => _onRangeSelected(key),
-                      selectedColor: const Color(0xFF2563EB),
+                      selectedColor: Theme.of(context).colorScheme.primary,
                       labelStyle: TextStyle(
-                        color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF4B5563)),
+                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       ),
-                      backgroundColor: isDark ? Colors.grey[850] : Colors.white,
-                      side: BorderSide(color: isSelected ? Colors.transparent : (isDark ? Colors.grey[700]! : Colors.grey.shade300)),
+                      backgroundColor: Theme.of(context).cardColor,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      side: BorderSide.none,
+                      elevation: isSelected ? 4 : 0,
                     );
                   },
                 ),
@@ -220,15 +232,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: List.generate(4, (index) {
-                                  return Container(
+                                  return AnimatedContainer(
+                                    duration: const Duration(milliseconds: 300),
                                     margin: const EdgeInsets.symmetric(horizontal: 4),
-                                    width: 8,
+                                    width: _currentPage == index ? 24 : 8,
                                     height: 8,
                                     decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
+                                      borderRadius: BorderRadius.circular(4),
                                       color: _currentPage == index
-                                          ? const Color(0xFF2563EB)
-                                          : (isDark ? Colors.grey[700] : Colors.grey.shade300),
+                                          ? Theme.of(context).colorScheme.primary
+                                          : Theme.of(context).colorScheme.primary.withOpacity(0.2),
                                     ),
                                   );
                                 }),
@@ -244,37 +257,63 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
     );
   }
 
-  Widget _buildCard({required String title, required Widget child}) {
+  Widget _buildCard({required String title, required Widget child, String? lottieUrl, Color? iconColor}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey[850] : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+    
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutBack,
+      builder: (context, value, childWidget) => Transform.scale(
+        scale: value,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+            border: Border.all(color: Colors.white.withOpacity(0.05)),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF1F2937),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    ),
+                  ),
+                  if (lottieUrl != null)
+                    SizedBox(
+                      height: 40,
+                      width: 40,
+                      child: Lottie.asset(
+                        lottieUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => Icon(Iconsax.chart_2, color: iconColor ?? Theme.of(context).colorScheme.primary, size: 24),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Expanded(child: child!),
+            ],
           ),
-          const SizedBox(height: 20),
-          Expanded(child: child),
-        ],
+        ),
       ),
+      child: child,
     );
   }
 
@@ -288,12 +327,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
     if (total == 0) {
       return _buildCard(
         title: l10n.translate('emotional_overview'),
+        lottieUrl: 'assets/lottie/user_profile.json',
         child: Center(child: Text(l10n.translate('no_emotional_data'), style: TextStyle(color: isDark ? Colors.white70 : Colors.black87))),
       );
     }
 
     return _buildCard(
       title: l10n.translate('emotional_overview'),
+      lottieUrl: 'https://lottie.host/81729b1b-4654-47f2-8610-c081d6835154/BfV1Z5WbF7.json',
+      iconColor: const Color(0xFF34D399),
       child: Column(
         children: [
           Expanded(
@@ -354,6 +396,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
 
     return _buildCard(
       title: l10n.translate('time_based_analysis'),
+      lottieUrl: 'assets/lottie/loading.json',
+      iconColor: const Color(0xFF60A5FA),
       child: BarChart(
         BarChartData(
           alignment: BarChartAlignment.spaceAround,
@@ -442,6 +486,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
 
     return _buildCard(
       title: l10n.translate('daily_mood_timeline'),
+      lottieUrl: 'assets/lottie/loading.json',
+      iconColor: const Color(0xFF818CF8),
       child: ListView.separated(
         itemCount: timeline.length,
         separatorBuilder: (_, __) => Divider(color: isDark ? Colors.grey[800] : Colors.grey.shade200),
@@ -487,6 +533,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> with SingleTickerProvid
 
     return _buildCard(
       title: l10n.translate('mental_health_score'),
+      lottieUrl: 'assets/lottie/loading.json',
+      iconColor: color,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

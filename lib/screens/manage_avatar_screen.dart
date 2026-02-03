@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../constants.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import '../services/xtts_service.dart';
+import 'avatar_companion_home_screen.dart';
 
 class ManageAvatarScreen extends StatefulWidget {
   const ManageAvatarScreen({super.key});
@@ -98,10 +100,45 @@ class _ManageAvatarScreenState extends State<ManageAvatarScreen> {
       );
 
       if (response.statusCode == 200) {
+        // Auto-detect and set gender based on avatar metadata
+        final avatar = _avatars.firstWhere((a) => a['_id'] == avatarId, orElse: () => null);
+        if (avatar != null) {
+          final name = (avatar['name'] ?? '').toString().toLowerCase();
+          final url = (avatar['url'] ?? '').toString().toLowerCase();
+          
+          String gender = 'female'; // Default
+          
+          if (avatar['gender'] != null && ['male', 'female'].contains(avatar['gender'])) {
+             gender = avatar['gender'];
+          } else {
+            // Fallback inference if gender not in DB
+            if (name.contains('male') || name.contains('man') || url.contains('masculine') || url.contains('male')) {
+               if (!name.contains('female') && !name.contains('woman') && !url.contains('female')) {
+                 gender = 'male';
+               }
+            }
+          }
+          
+          await XTTSService().setGender(gender);
+          debugPrint("Auto-set voice gender to: $gender for avatar: ${avatar['name']}");
+        }
+
         _fetchAvatars();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context).translate('avatar_set_active'))),
+            SnackBar(
+              content: Text(AppLocalizations.of(context).translate('avatar_set_active')),
+              action: SnackBarAction(
+                label: 'OPEN',
+                textColor: Colors.white, 
+                onPressed: () {
+                   Navigator.of(context).push(
+                     MaterialPageRoute(builder: (context) => const AvatarCompanionHomeScreen()),
+                   );
+                },
+              ),
+              duration: const Duration(seconds: 4),
+            ),
           );
         }
       }
@@ -348,7 +385,7 @@ class _ManageAvatarScreenState extends State<ManageAvatarScreen> {
                                               decoration: const BoxDecoration(
                                                 color: Colors.green,
                                                 shape: BoxShape.circle,
-                                              ),
+                                                ),
                                               child: const Icon(
                                                 Icons.check,
                                                 color: Colors.white,

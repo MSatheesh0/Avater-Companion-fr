@@ -10,17 +10,17 @@ import 'booking_success_screen.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class PaymentScreen extends StatefulWidget {
-  final String doctorId;
-  final String doctorName;
   final String hospitalName;
+  final String hospitalAddress;
+  final String doctorName;
   final int amount;
   final DateTime appointmentDate;
 
   const PaymentScreen({
     super.key,
-    required this.doctorId,
-    required this.doctorName,
     required this.hospitalName,
+    required this.hospitalAddress,
+    required this.doctorName,
     required this.amount,
     required this.appointmentDate,
   });
@@ -62,9 +62,30 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _loadStripeKey() async {
-    // Hardcoded key for immediate fix
-    const key = 'pk_test_51SmULpGaE4trEWqZk0WkShfFiZsAXz9tVmYkLaV00WMBI18N5d24GsPqk6gIlCjALWRyW';
-    Stripe.publishableKey = key;
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}/payments/config'),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final key = data['publishableKey'];
+        
+        if (key != null && key.isNotEmpty) {
+          Stripe.publishableKey = key;
+          debugPrint('Stripe key loaded successfully');
+        } else {
+          debugPrint('Stripe publishable key is missing from backend');
+          _showErrorSnackBar('Payment configuration error. Please contact support.');
+        }
+      } else {
+        debugPrint('Failed to load Stripe config: ${response.statusCode}');
+        _showErrorSnackBar('Failed to load payment configuration');
+      }
+    } catch (e) {
+      debugPrint('Error loading Stripe key: $e');
+      _showErrorSnackBar('Payment system initialization failed');
+    }
   }
 
   Future<void> _processPayment() async {
@@ -182,11 +203,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
           context,
           MaterialPageRoute(
             builder: (context) => BookingSuccessScreen(
-              doctorName: widget.doctorName,
               hospitalName: widget.hospitalName,
-              appointmentId: appointment['_id'],
-              date: DateFormat('MMM d, yyyy - h:mm a').format(DateTime.parse(appointment['date'] ?? DateTime.now().toIso8601String())),
-              qrData: appointment['qrCodeData'],
+              hospitalAddress: widget.hospitalAddress,
+              doctorName: widget.doctorName,
+              appointmentId: appointment['_id'] ?? 'N/A',
+              date: DateFormat('MMM d, yyyy - h:mm a').format(DateTime.parse(appointment['date'] ?? appointment['createdAt'] ?? DateTime.now().toIso8601String())),
+              qrData: appointment['qrCodeData'] ?? appointment['_id'] ?? 'N/A',
               appointmentDate: widget.appointmentDate,
             ),
           ),
@@ -208,9 +230,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       body: jsonEncode({
         'amount': widget.amount,
         'metadata': {
-          'doctorId': widget.doctorId,
-          'doctorName': widget.doctorName,
           'hospitalName': widget.hospitalName,
+          'hospitalAddress': widget.hospitalAddress,
+          'doctorName': widget.doctorName,
           'appointmentDate': widget.appointmentDate.toIso8601String(),
         }
       }),
@@ -233,9 +255,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       body: jsonEncode({
         'amount': widget.amount,
         'metadata': {
-          'doctorId': widget.doctorId,
-          'doctorName': widget.doctorName,
           'hospitalName': widget.hospitalName,
+          'hospitalAddress': widget.hospitalAddress,
+          'doctorName': widget.doctorName,
           'appointmentDate': widget.appointmentDate.toIso8601String(),
         }
       }),
@@ -286,11 +308,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
             context,
             MaterialPageRoute(
               builder: (context) => BookingSuccessScreen(
-                doctorName: widget.doctorName,
                 hospitalName: widget.hospitalName,
-                appointmentId: appointment['_id'],
-                date: DateFormat('MMM d, yyyy - h:mm a').format(DateTime.parse(appointment['createdAt'] ?? DateTime.now().toIso8601String())),
-                qrData: appointment['qrCodeData'],
+                hospitalAddress: widget.hospitalAddress,
+                doctorName: widget.doctorName,
+                appointmentId: appointment['_id'] ?? 'N/A',
+                date: DateFormat('MMM d, yyyy - h:mm a').format(DateTime.parse(appointment['createdAt'] ?? appointment['date'] ?? DateTime.now().toIso8601String())),
+                qrData: appointment['qrCodeData'] ?? appointment['_id'] ?? 'N/A',
                 appointmentDate: widget.appointmentDate,
               ),
             ),
@@ -345,9 +368,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const Divider(height: 30),
-                      _buildSummaryRow('Doctor', widget.doctorName),
+                      _buildSummaryRow('Professional', widget.doctorName),
                       const SizedBox(height: 10),
-                      _buildSummaryRow('Hospital', widget.hospitalName),
+                      _buildSummaryRow('Facility', widget.hospitalName),
+                      const SizedBox(height: 10),
+                      _buildSummaryRow('Location', widget.hospitalAddress),
                       const SizedBox(height: 10),
                       _buildSummaryRow('Consultation Fee', '₹${widget.amount}'),
                       const Divider(height: 30),

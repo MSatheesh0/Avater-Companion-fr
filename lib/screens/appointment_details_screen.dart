@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AppointmentDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> appointment;
@@ -16,7 +17,15 @@ class AppointmentDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final date = DateTime.parse(appointment['date']);
+    
+    // Safety check for date
+    DateTime date;
+    try {
+      date = DateTime.parse(appointment['date'] ?? appointment['createdAt'] ?? DateTime.now().toIso8601String());
+    } catch (e) {
+      date = DateTime.now();
+    }
+    
     final qrData = appointment['qrCodeData'];
 
     return Scaffold(
@@ -37,21 +46,21 @@ class AppointmentDetailsScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: _getStatusColor(appointment['status']).withOpacity(0.1),
+                color: _getStatusColor(appointment['status']?.toString()).withOpacity(0.1),
                 borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: _getStatusColor(appointment['status']).withOpacity(0.3)),
+                border: Border.all(color: _getStatusColor(appointment['status']?.toString()).withOpacity(0.3)),
               ),
               child: Row(
                 children: [
                   Icon(
-                    _getStatusIcon(appointment['status']),
-                    color: _getStatusColor(appointment['status']),
+                    _getStatusIcon(appointment['status']?.toString()),
+                    color: _getStatusColor(appointment['status']?.toString()),
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Status: ${appointment['status'].toString().toUpperCase()}',
+                    'Status: ${(appointment['status']?.toString() ?? 'confirmed').toUpperCase()}',
                     style: TextStyle(
-                      color: _getStatusColor(appointment['status']),
+                      color: _getStatusColor(appointment['status']?.toString()),
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
@@ -61,13 +70,41 @@ class AppointmentDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // Doctor Details
-            _buildSectionTitle('Doctor Details', isDark),
+            // Doctor / Facility Details
+            _buildSectionTitle('Provider Details', isDark),
             const SizedBox(height: 12),
             _buildInfoCard([
-              _buildRow('Doctor Name', appointment['doctorName']),
-              const Divider(height: 1),
-              _buildRow('Hospital', appointment['hospitalName']),
+              if (appointment['doctorName'] != null && appointment['doctorName']?.toString().isNotEmpty == true)
+                _buildRow('Doctor Name', appointment['doctorName']?.toString() ?? 'N/A'),
+              if (appointment['doctorName'] != null && appointment['doctorName']?.toString().isNotEmpty == true)
+                const Divider(height: 1),
+              _buildRow('Facility', appointment['hospitalName']?.toString() ?? 'Facility Hub'),
+              if (appointment['hospitalAddress'] != null) ...[
+                const Divider(height: 1),
+                _buildRow('Location', appointment['hospitalAddress']?.toString() ?? 'N/A'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _openMap(
+                      appointment['hospitalAddress']?.toString() ?? '', 
+                      appointment['hospitalName']?.toString() ?? ''
+                    ),
+                    icon: const Icon(Icons.directions, size: 20),
+                    label: const Text('Get Directions'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF009688).withOpacity(0.1),
+                      foregroundColor: const Color(0xFF009688),
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: const BorderSide(color: Color(0xFF009688), width: 0.5),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ], isDark),
             const SizedBox(height: 24),
 
@@ -79,7 +116,9 @@ class AppointmentDetailsScreen extends StatelessWidget {
               const Divider(height: 1),
               _buildRow('Time', DateFormat('h:mm a').format(date)),
               const Divider(height: 1),
-              _buildRow('Booking ID', appointment['_id'].toString().substring(0, 8).toUpperCase()),
+              _buildRow('Booking ID', (appointment['_id']?.toString() ?? 'PENDING').length >= 8 
+                  ? (appointment['_id']?.toString() ?? 'PENDING').substring(0, 8).toUpperCase()
+                  : (appointment['_id']?.toString() ?? 'PENDING').toUpperCase()),
             ], isDark),
             const SizedBox(height: 24),
 
@@ -87,9 +126,9 @@ class AppointmentDetailsScreen extends StatelessWidget {
             _buildSectionTitle('Payment Info', isDark),
             const SizedBox(height: 12),
             _buildInfoCard([
-              _buildRow('Amount Paid', '₹${appointment['amount']}'),
+              _buildRow('Amount Paid', '₹${appointment['amount']?.toString() ?? '0'}'),
               const Divider(height: 1),
-              _buildRow('Payment ID', appointment['paymentId'] ?? 'N/A'),
+              _buildRow('Payment ID', appointment['paymentId']?.toString() ?? 'SIMULATED'),
               const Divider(height: 1),
               _buildRow('Payment Method', 'Online (Stripe/UPI)'),
             ], isDark),
@@ -233,6 +272,27 @@ class AppointmentDetailsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openMap(String address, String name) async {
+    final query = Uri.encodeComponent('$name, $address');
+    final googleMapsUrl = "https://www.google.com/maps/search/?api=1&query=$query";
+    final appleMapsUrl = "https://maps.apple.com/?q=$query";
+
+    if (kIsWeb) {
+      await launchUrl(Uri.parse(googleMapsUrl), mode: LaunchMode.externalApplication);
+      return;
+    }
+
+    if (Platform.isIOS) {
+      if (await canLaunchUrl(Uri.parse(appleMapsUrl))) {
+        await launchUrl(Uri.parse(appleMapsUrl));
+      } else {
+        await launchUrl(Uri.parse(googleMapsUrl), mode: LaunchMode.externalApplication);
+      }
+    } else {
+      await launchUrl(Uri.parse(googleMapsUrl), mode: LaunchMode.externalApplication);
+    }
+  }
+
   Future<void> _downloadQrCode(BuildContext context, String? qrData) async {
     if (qrData == null) return;
     if (kIsWeb) {
@@ -288,7 +348,8 @@ class AppointmentDetailsScreen extends StatelessWidget {
     );
   }
 
-  Color _getStatusColor(String status) {
+  Color _getStatusColor(String? status) {
+    if (status == null) return Colors.grey;
     switch (status.toLowerCase()) {
       case 'confirmed':
         return Colors.green;
@@ -301,7 +362,8 @@ class AppointmentDetailsScreen extends StatelessWidget {
     }
   }
 
-  IconData _getStatusIcon(String status) {
+  IconData _getStatusIcon(String? status) {
+    if (status == null) return Icons.info;
     switch (status.toLowerCase()) {
       case 'confirmed':
         return Icons.check_circle;

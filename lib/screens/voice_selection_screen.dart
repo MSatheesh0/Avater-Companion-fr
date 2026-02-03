@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import '../services/tts_service.dart';
 import '../services/localization_service.dart';
-import '../services/settings_service.dart';
+import '../services/xtts_service.dart';
 
 class VoiceSelectionScreen extends StatefulWidget {
   const VoiceSelectionScreen({super.key});
@@ -11,262 +10,388 @@ class VoiceSelectionScreen extends StatefulWidget {
   State<VoiceSelectionScreen> createState() => _VoiceSelectionScreenState();
 }
 
-class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> with SingleTickerProviderStateMixin {
-  final TTSService _ttsService = TTSService();
-  late TabController _tabController;
-  
-  List<Map<String, String>> _voices = [];
-  bool _isLoading = true;
+class _VoiceSelectionScreenState extends State<VoiceSelectionScreen> {
+  final XTTSService _xttsService = XTTSService();
+  String _selectedGender = 'female';
   String? _selectedVoiceId;
-  String? _playingVoiceId; // To track which voice is currently previewing
-
-  bool _isLoaded = false;
+  List<Map<String, dynamic>> _allVoices = [];
+  bool _isLoading = true;
+  bool _isVoiceDynamic = false; // Added missing state variable
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _loadData();
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_isLoaded) {
-      _loadData();
-      _isLoaded = true;
-    }
-  }
-
-  String? _errorMessage;
-
-  Future<void> _loadData({bool forceRefresh = false}) async {
-    final l10n = AppLocalizations.of(context);
+  Future<void> _loadData() async {
+    setState(() => _isLoading = true);
     
-    // If already initialized and we have voices, use them immediately (unless forcing refresh)
-    if (!forceRefresh && _ttsService.isInitialized && _ttsService.voices.isNotEmpty) {
-      setState(() {
-        _voices = _ttsService.voices;
-        _selectedVoiceId = _ttsService.currentVoice?['id'];
-        _isLoading = false;
-        _errorMessage = null;
-      });
-      return;
-    }
+    // Load local state
+    _selectedGender = _xttsService.gender;
+    _selectedVoiceId = _xttsService.voiceId;
+    // Load dynamic setting from service (ensure service has this getter)
+    _isVoiceDynamic = _xttsService.isVoiceDynamic; 
 
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+    // Fetch voices from backend
+    final voices = await _xttsService.getVoices();
     
-    try {
-      debugPrint("VoiceSelectionScreen: Initializing TTS Service (forceRefresh: $forceRefresh)...");
-      await _ttsService.init(forceRefresh: forceRefresh);
-      final voices = _ttsService.voices;
-      debugPrint("VoiceSelectionScreen: Loaded ${voices.length} voices.");
-      
-      if (voices.isEmpty) {
-        setState(() {
-          _errorMessage = l10n.translate('no_system_voices');
-          _isLoading = false;
-        });
-      } else {
-        setState(() {
-          _voices = voices;
-          _selectedVoiceId = _ttsService.currentVoice?['id'];
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint("VoiceSelectionScreen Error: $e");
-      setState(() {
-        _errorMessage = "Error: $e";
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _selectVoice(Map<String, String> voice) async {
-    final l10n = AppLocalizations.of(context);
-    setState(() => _selectedVoiceId = voice['id']);
-    await _ttsService.updateSettings(
-      voiceId: voice['id'],
-      voiceName: voice['name'],
-      gender: voice['gender'],
-    );
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${l10n.translate('selected_voice_msg')}${voice['name']}')),
-      );
+      setState(() {
+        _allVoices = voices;
+        _isLoading = false;
+        
+        // Only force selection if NOT dynamic and NO voice selected
+        if (!_isVoiceDynamic && _selectedVoiceId == null && voices.isNotEmpty) {
+           final firstMatch = voices.firstWhere(
+             (v) => v['gender'] == _selectedGender, 
+             orElse: () => voices.first
+           );
+           _selectedVoiceId = firstMatch['id'];
+           _xttsService.setVoiceId(_selectedVoiceId!);
+        }
+      });
     }
   }
 
-  Future<void> _previewVoice(Map<String, String> voice) async {
-    final l10n = AppLocalizations.of(context);
-    setState(() => _playingVoiceId = voice['id']);
-    try {
-      String text = l10n.translate('hello_voice').replaceAll('{name}', voice['name'] ?? 'AI');
-      await _ttsService.speak(text, voice: voice);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${l10n.translate('preview_failed')}$e')),
+  void _setGender(String gender) {
+    setState(() {
+      _selectedGender = gender;
+    });
+    _xttsService.setGender(gender);
+    
+    // Check if current selected voice matches new gender, if not, switch to first available
+    final currentVoice = _allVoices.firstWhere(
+      (v) => v['id'] == _selectedVoiceId, 
+      orElse: () => {}
+    );
+    
+    if (currentVoice['gender'] != gender) {
+        final newDefault = _allVoices.firstWhere(
+          (v) => v['gender'] == gender,
+          orElse: () => {}
         );
-      }
-    } finally {
-      if (mounted) setState(() => _playingVoiceId = null);
+        if (newDefault.isNotEmpty) {
+          _setVoiceId(newDefault['id']);
+        }
     }
+  }
+
+  void _setVoiceId(String id) {
+    setState(() {
+      _selectedVoiceId = id;
+    });
+    _xttsService.setVoiceId(id);
+  }
+
+  List<Map<String, dynamic>> get _filteredVoices {
+    return _allVoices.where((v) => v['gender'] == _selectedGender).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFFDFBFF),
+      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF3E5F5),
       appBar: AppBar(
-        title: Text(l10n.translate('select_voice'), style: TextStyle(color: isDark ? Colors.white : Colors.black)),
-        backgroundColor: Colors.transparent,
+        title: const Text('Voice Settings', style: TextStyle(color: Colors.white)),
+        backgroundColor: isDark ? Colors.grey[900] : const Color(0xFF9C27B0),
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: isDark ? Colors.white : Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: isDark ? Colors.blue[300] : const Color(0xFF6A11CB),
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: isDark ? Colors.blue[300] : const Color(0xFF6A11CB),
-          tabs: [
-            Tab(text: l10n.translate('female'), icon: const Icon(Icons.female)),
-            Tab(text: l10n.translate('male'), icon: const Icon(Icons.male)),
-          ],
-        ),
+        iconTheme: const IconThemeData(color: Colors.white),
       ),
-      body: ValueListenableBuilder(
-        valueListenable: SettingsService().locale,
-        builder: (context, locale, _) {
-          return _isLoading
-              ? Center(child: CircularProgressIndicator(color: isDark ? Colors.blue[300] : const Color(0xFF6A11CB)))
-              : _errorMessage != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+      body: _isLoading 
+        ? Center(child: CircularProgressIndicator(color: isDark ? Colors.white : const Color(0xFF9C27B0)))
+        : Column(
+            children: [
+              // Header Area
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.grey[900] : const Color(0xFF9C27B0),
+                  borderRadius: const BorderRadius.only(
+                    bottomLeft: Radius.circular(30),
+                    bottomRight: Radius.circular(30),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Iconsax.microphone_2, size: 48, color: Colors.white.withOpacity(0.9)),
+                    const SizedBox(height: 16),
+                    Text(
+                      "Select Voice Gender",
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white.withOpacity(0.9),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Gender Indicator (Locked to Avatar)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(50),
+                        border: Border.all(color: Colors.white.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(_errorMessage!, style: const TextStyle(color: Colors.red)),
-                          const SizedBox(height: 20),
-                          ElevatedButton(
-                            onPressed: () => _loadData(forceRefresh: true),
-                            child: Text(l10n.translate('retry')),
+                          Icon(
+                            _selectedGender == 'male' ? Icons.man : Icons.woman, 
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            "${_selectedGender[0].toUpperCase()}${_selectedGender.substring(1)} Voice",
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(Icons.lock_outline, size: 14, color: Colors.white.withOpacity(0.6)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Dynamic Voice Mode Toggle
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white.withOpacity(0.2)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Iconsax.shuffle, color: Colors.white, size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  "Dynamic Voice Mode",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  "Randomly changes when Avatar changes",
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.8),
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _isVoiceDynamic,
+                            onChanged: (val) {
+                              setState(() => _isVoiceDynamic = val);
+                              _xttsService.setVoiceDynamic(val);
+                              // We NO LONGER clear the ID. We keep it as the "preference"
+                              // which will apply if Dynamic is turned OFF.
+                            },
+                            activeColor: Colors.white,
+                            activeTrackColor: Colors.greenAccent,
                           ),
                         ],
                       ),
-                    )
-                  : TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildVoiceList('female'),
-                        _buildVoiceList('male'),
-                      ],
-                    );
-        },
-      ),
+                    ),
+                  ],
+                ),
+              ),
+              
+              const SizedBox(height: 20),
+              
+              // Voice List Title
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "Available Voices (${_selectedGender.toUpperCase()})",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white70 : Colors.grey[700],
+                      ),
+                    ),
+                    if (_isVoiceDynamic)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.orange),
+                        ),
+                        child: Text(
+                          "Auto-Random Enabled",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.orangeAccent : Colors.orange,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Voice List (Disabled if Dynamic is ON)
+              Expanded(
+                child: Opacity(
+                  opacity: _isVoiceDynamic ? 0.7 : 1.0, // Reduced fade so it's readable
+                  child: AbsorbPointer(
+                    absorbing: _isVoiceDynamic,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _filteredVoices.length,
+                      itemBuilder: (context, index) {
+                        final voice = _filteredVoices[index];
+                        // Show selection even if Dynamic is ON (User wants to see their preference)
+                        final isSelected = voice['id'] == _selectedVoiceId;
+                        
+                        return GestureDetector(
+                          onTap: () {
+                             // Turning off Dynamic Mode implicitly if they pick a voice?
+                             // User requirement: "off means it will selected voice".
+                             // So if they tap here, we should probably turn OFF dynamic mode.
+                             setState(() => _isVoiceDynamic = false);
+                             _xttsService.setVoiceDynamic(false);
+                             _setVoiceId(voice['id']);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: isSelected 
+                                ? (isDark ? Colors.green.withOpacity(0.2) : Colors.green.shade50)
+                                : (isDark ? Colors.grey[850] : Colors.white),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected 
+                                  ? Colors.green
+                                  : Colors.transparent,
+                                width: 2,
+                              ),
+                              boxShadow: [
+                                if (!isSelected)
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.05),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: isSelected 
+                                      ? Colors.green.withOpacity(0.2)
+                                      : (isDark ? Colors.grey[800] : Colors.grey[200]),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    isSelected ? Icons.check : Iconsax.microphone,
+                                    color: isSelected ? Colors.green : (isDark ? Colors.white54 : Colors.grey),
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        voice['name'] ?? 'Unknown Voice',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? Colors.white : Colors.black87,
+                                        ),
+                                      ),
+                                      Text(
+                                        "Natural AI Voice", 
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark ? Colors.white54 : Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (isSelected)
+                                  const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green,
+                                    size: 24,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
     );
   }
 
-  Widget _buildVoiceList(String gender) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Filter voices. If gender is unknown, maybe show in both or a separate list?
-    // For now, let's include 'unknown' in 'female' if it looks like it, or just split.
-    // My TTSService guesses gender.
-    
-    final filteredVoices = _voices.where((v) => v['gender'] == gender).toList();
-    
-    // If we have very few voices, maybe show all in both tabs? No.
-    
-    if (filteredVoices.isEmpty) {
-      return Center(child: Text(AppLocalizations.of(context).translate('no_voices_available')));
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: filteredVoices.length,
-      itemBuilder: (context, index) {
-        final voice = filteredVoices[index];
-        final isSelected = voice['id'] == _selectedVoiceId;
-        final isPlaying = voice['id'] == _playingVoiceId;
-
-        return Card(
-          elevation: isSelected ? 4 : 1,
-          color: isDark ? Colors.grey[900] : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-            side: isSelected ? BorderSide(color: isDark ? Colors.blue[300]! : const Color(0xFF6A11CB), width: 2) : BorderSide.none,
-          ),
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            leading: CircleAvatar(
-              backgroundColor: isSelected ? (isDark ? Colors.blue[700] : const Color(0xFF6A11CB)) : (isDark ? Colors.grey[800] : Colors.grey.shade200),
-              child: Icon(
-                gender == 'female' ? Icons.female : Icons.male,
-                color: isSelected ? Colors.white : Colors.grey,
+  Widget _buildGenderTab(String value, String label, IconData icon) {
+    final isSelected = _selectedGender == value;
+    return GestureDetector(
+      onTap: () => _setGender(value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(40),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon, 
+              size: 20, 
+              color: isSelected ? const Color(0xFF9C27B0) : Colors.white70
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? const Color(0xFF9C27B0) : Colors.white70,
+                fontWeight: FontWeight.bold,
               ),
             ),
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    voice['name'] ?? AppLocalizations.of(context).translate('unknown'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: isSelected ? (isDark ? Colors.blue[300] : const Color(0xFF6A11CB)) : (isDark ? Colors.white : Colors.black87),
-                    ),
-                  ),
-                ),
-                if (voice['quality'] == 'high')
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: Colors.green.withOpacity(0.5)),
-                    ),
-                    child: const Text(
-                      'REALISTIC',
-                      style: TextStyle(color: Colors.green, fontSize: 8, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-              ],
-            ),
-            subtitle: Text(voice['description'] ?? '', style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.black54)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: Icon(isPlaying ? Icons.stop_circle : Icons.play_circle_fill),
-                  color: isDark ? Colors.blue[300] : const Color(0xFF2575FC),
-                  onPressed: () => isPlaying ? _ttsService.stop() : _previewVoice(voice),
-                ),
-                if (isSelected)
-                  const Icon(Icons.check_circle, color: Colors.green)
-                else
-                  ElevatedButton(
-                    onPressed: () => _selectVoice(voice),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? Colors.grey[800] : Colors.white,
-                      foregroundColor: isDark ? Colors.blue[300] : const Color(0xFF6A11CB),
-                      elevation: 0,
-                      side: BorderSide(color: isDark ? Colors.blue[300]! : const Color(0xFF6A11CB)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    ),
-                    child: Text(AppLocalizations.of(context).translate('select')),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

@@ -274,31 +274,61 @@ class _MyAppointmentsScreenState extends State<MyAppointmentsScreen> with Single
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
+                          Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    appointment['doctorName'],
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : const Color(0xFF2D3142),
+                                  if (appointment['doctorName'] != null && appointment['doctorName'].toString().isNotEmpty)
+                                    Text(
+                                      appointment['doctorName'],
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: isDark ? Colors.white : const Color(0xFF2D3142),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
+                                  if (appointment['doctorName'] != null && appointment['doctorName'].toString().isNotEmpty)
+                                    const SizedBox(height: 4),
                                   Text(
                                     appointment['hospitalName'],
-                                    style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                                    style: TextStyle(
+                                      fontSize: appointment['doctorName'] != null && appointment['doctorName'].toString().isNotEmpty ? 15 : 18,
+                                      fontWeight: appointment['doctorName'] != null && appointment['doctorName'].toString().isNotEmpty ? FontWeight.normal : FontWeight.bold,
+                                      color: isDark ? (appointment['doctorName'] != null && appointment['doctorName'].toString().isNotEmpty ? Colors.grey[400] : Colors.white) : const Color(0xFF2D3142),
+                                    ),
                                   ),
+                                  if (appointment['hospitalAddress'] != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4.0),
+                                      child: Text(
+                                        appointment['hospitalAddress'],
+                                        style: TextStyle(color: Colors.grey[500], fontSize: 13),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
-                            _buildStatusBadge(type),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                _buildStatusBadge(type),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '₹${appointment['amount']}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                    color: const Color(0xFF009688),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
+                          padding: EdgeInsets.symmetric(vertical: 12),
                           child: Divider(height: 1, thickness: 0.5),
                         ),
                         Row(

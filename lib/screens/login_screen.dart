@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:iconsax/iconsax.dart';
 import '../constants.dart';
 import 'home_screen.dart';
 import 'register_screen.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:lottie/lottie.dart';
 
 class LoginScreen extends StatefulWidget {
 
@@ -84,36 +86,71 @@ class _LoginScreenState extends State<LoginScreen> {
         builder: (context, locale, _) {
           return Container(
             width: double.infinity,
+            height: double.infinity,
             decoration: BoxDecoration(
-              color: isDark ? Colors.black : const Color(0xFFF3E5F5),
+              gradient: LinearGradient(
+                colors: [
+                  Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                  Theme.of(context).colorScheme.surface,
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
             ),
             child: SafeArea(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset(
-                        'assets/app_icon.png',
-                        height: 120,
-                        width: 120,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        l10n.translate('welcome_back'),
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF6A11CB),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: const Duration(milliseconds: 1000),
+                        curve: Curves.elasticOut,
+                        builder: (context, value, childWidget) => Transform.scale(
+                          scale: value,
+                          child: Container(
+                            height: 120,
+                            width: 120,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                  Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Iconsax.shield_tick,
+                              size: 56,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 32),
+                      Text(
+                        l10n.translate('welcome_back'),
+                        style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: Theme.of(context).colorScheme.onSurface,
+                          letterSpacing: -1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         l10n.translate('sign_in_continue'),
-                        style: TextStyle(fontSize: 16, color: isDark ? Colors.white70 : Colors.grey[700]),
+                        style: TextStyle(
+                          fontSize: 16, 
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 48),
                       Form(
                         key: _formKey,
                         child: Column(
@@ -121,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _buildTextField(
                               controller: _emailController,
                               hint: l10n.translate('email'),
-                              icon: Icons.email_outlined,
+                              icon: Iconsax.sms,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_email');
                                 if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
@@ -134,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             _buildTextField(
                               controller: _passwordController,
                               hint: l10n.translate('password'),
-                              icon: Icons.lock_outline,
+                              icon: Iconsax.lock,
                               isPassword: true,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_password');
@@ -142,45 +179,70 @@ class _LoginScreenState extends State<LoginScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 30),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 55,
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : _login,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF6A11CB),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () {},
+                                child: Text(
+                                  "Forgot Password?",
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                  elevation: 5,
                                 ),
-                                child: _isLoading
-                                    ? const CircularProgressIndicator()
-                                    : Text(
-                                        l10n.translate('login_caps'),
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
                               ),
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton(
+                              onPressed: _isLoading ? null : _login,
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 60),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      height: 24,
+                                      width: 24,
+                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
+                                    )
+                                  : Text(
+                                      l10n.translate('login_caps'),
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (context) => const RegisterScreen()),
-                          );
-                        },
-                        child: Text(
-                          l10n.translate('no_account_signup'),
-                          style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF6A11CB)),
-                        ),
+                      const SizedBox(height: 32),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Don't have an account? ",
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                              );
+                            },
+                            child: Text(
+                              "Sign Up",
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -203,36 +265,22 @@ class _LoginScreenState extends State<LoginScreen> {
     return TextFormField(
       controller: controller,
       obscureText: isPassword && _obscurePassword,
-      style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
       validator: validator,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey),
-        prefixIcon: Icon(icon, color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : const Color(0xFF6A11CB)),
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
         suffixIcon: isPassword
             ? IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : const Color(0xFF6A11CB),
+                  _obscurePassword ? Iconsax.eye : Iconsax.eye_slash,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                  size: 20,
                 ),
                 onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
               )
             : null,
-        filled: true,
-        fillColor: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.1) : Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: const Color(0xFF6A11CB), width: 2),
-        ),
-        errorStyle: const TextStyle(color: Colors.orangeAccent),
       ),
     );
   }

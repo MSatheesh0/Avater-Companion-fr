@@ -7,6 +7,8 @@ import '../services/reminder_service.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
 import 'add_reminder_screen.dart';
+import 'package:iconsax/iconsax.dart';
+import 'dart:ui';
 
 class MyRemindersScreen extends StatefulWidget {
   const MyRemindersScreen({super.key});
@@ -230,10 +232,11 @@ class _MyRemindersScreenState extends State<MyRemindersScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         leading: _isSelectionMode 
           ? IconButton(
-              icon: const Icon(Icons.close),
+              icon: const Icon(Iconsax.close_circle),
               onPressed: () => setState(() {
                 _isSelectionMode = false;
                 _selectedIds.clear();
@@ -248,9 +251,10 @@ class _MyRemindersScreenState extends State<MyRemindersScreen> {
               _isSelectionMode 
                   ? '${_selectedIds.length} ${l10n.translate('items_selected')}'
                   : l10n.translate('reminders'),
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.white,
-                fontWeight: FontWeight.bold,
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 22,
+                letterSpacing: -1,
               ),
             );
           },
@@ -259,37 +263,37 @@ class _MyRemindersScreenState extends State<MyRemindersScreen> {
           if (_isSelectionMode) ...[
             IconButton(
               icon: Icon(
-                _selectedIds.length == _reminders.length ? Icons.deselect : Icons.select_all,
-                color: isDark ? Colors.white : Colors.white,
+                _selectedIds.length == _reminders.length ? Iconsax.close_circle : Iconsax.category,
               ),
               onPressed: _selectAll,
-              tooltip: _selectedIds.length == _reminders.length 
-                  ? AppLocalizations.of(context).translate('deselect_all')
-                  : AppLocalizations.of(context).translate('select_all'),
             ),
             IconButton(
-              icon: const Icon(Icons.delete, color: Colors.white),
+              icon: const Icon(Iconsax.trash, color: Colors.redAccent),
               onPressed: _deleteSelectedReminders,
-              tooltip: AppLocalizations.of(context).translate('delete_selected'),
             ),
           ]
         ],
-        backgroundColor: isDark ? Colors.black : const Color(0xFFEF4444),
-        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.white),
+        backgroundColor: Colors.transparent,
         elevation: 0,
+        flexibleSpace: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            child: Container(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.7)),
+          ),
+        ),
       ),
-      floatingActionButton: _isSelectionMode ? null : FloatingActionButton(
+      floatingActionButton: _isSelectionMode ? null : FloatingActionButton.extended(
         onPressed: () async {
           final result = await Navigator.of(context).push(
             MaterialPageRoute(builder: (context) => const AddReminderScreen()),
           );
-          // Only fetch reminders if a new one was added
           if (result == true) {
             _fetchReminders();
           }
         },
-        backgroundColor: const Color(0xFFEF4444),
-        child: const Icon(Icons.add, color: Colors.white),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        icon: const Icon(Iconsax.add, color: Colors.white),
+        label: Text(AppLocalizations.of(context).translate('add_reminder') ?? 'Add', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
       body: ValueListenableBuilder(
         valueListenable: SettingsService().locale,
@@ -316,7 +320,12 @@ class _MyRemindersScreenState extends State<MyRemindersScreen> {
                             valueListenable: SettingsService().timeZone,
                             builder: (context, timeZone, _) {
                               return ListView.builder(
-                                padding: const EdgeInsets.all(16),
+                                padding: EdgeInsets.only(
+                                  left: 16,
+                                  right: 16,
+                                  top: MediaQuery.of(context).padding.top + kToolbarHeight + 16,
+                                  bottom: 16,
+                                ),
                                 itemCount: _reminders.length,
                                 itemBuilder: (context, index) {
                                   final reminder = _reminders[index];
@@ -333,120 +342,106 @@ class _MyRemindersScreenState extends State<MyRemindersScreen> {
                                       margin: const EdgeInsets.only(bottom: 16),
                                       decoration: BoxDecoration(
                                         color: isSelected 
-                                            ? (isDark ? Colors.red.withOpacity(0.2) : const Color(0xFFFFE4E6))
-                                            : (isDark ? const Color(0xFF1F2937) : Colors.white),
-                                        borderRadius: BorderRadius.circular(20),
+                                            ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
+                                            : Theme.of(context).cardColor,
+                                        borderRadius: BorderRadius.circular(24),
                                         border: isSelected 
-                                            ? Border.all(color: const Color(0xFFEF4444), width: 2)
-                                            : null,
+                                            ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2)
+                                            : Border.all(color: Colors.white.withOpacity(0.05)),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 4),
+                                            color: Colors.black.withOpacity(0.04),
+                                            blurRadius: 16,
+                                            offset: const Offset(0, 8),
                                           ),
                                         ],
                                       ),
                                       child: ListTile(
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                        leading: Column(
-                                          mainAxisAlignment: MainAxisAlignment.center,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                                        leading: Container(
+                                          padding: const EdgeInsets.all(12),
+                                          decoration: BoxDecoration(
+                                            color: isActive 
+                                                ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
+                                                : Colors.grey.withOpacity(0.1),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Iconsax.clock,
+                                            color: isActive ? Theme.of(context).colorScheme.primary : Colors.grey,
+                                            size: 24,
+                                          ),
+                                        ),
+                                        title: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               formattedTime,
                                               style: TextStyle(
-                                                color: isDark ? Colors.white : const Color(0xFF1F2937),
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.bold,
+                                                color: Theme.of(context).colorScheme.onSurface,
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: -0.5,
                                               ),
                                             ),
+                                            const SizedBox(height: 4),
                                             Text(
-                                              formattedDate,
+                                              reminder['message'],
                                               style: TextStyle(
-                                                color: isDark ? Colors.grey[400] : const Color(0xFF6B7280),
-                                                fontSize: 10,
+                                                color: isActive 
+                                                    ? Theme.of(context).colorScheme.onSurface 
+                                                    : Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 16,
                                               ),
                                             ),
                                           ],
                                         ),
-                                        title: Text(
-                                          reminder['message'],
-                                          style: TextStyle(
-                                            color: isActive 
-                                                ? (isDark ? Colors.white : const Color(0xFF1F2937)) 
-                                                : (isDark ? Colors.grey[600] : const Color(0xFF9CA3AF)),
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                            decoration: isActive ? null : TextDecoration.lineThrough,
-                                          ),
-                                        ),
-                                        subtitle: Text(
-                                          '${l10n.translate('repeat')}: ${reminder['repeat'] != null ? l10n.translate(reminder['repeat'].toString().toLowerCase()) : l10n.translate('none')}',
-                                          style: TextStyle(
-                                            color: isDark ? Colors.grey[400] : const Color(0xFF6B7280),
-                                            fontSize: 12,
+                                        subtitle: Padding(
+                                          padding: const EdgeInsets.only(top: 8),
+                                          child: Row(
+                                            children: [
+                                              Icon(Iconsax.calendar_1, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                formattedDate,
+                                                style: TextStyle(
+                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Icon(Iconsax.repeat, size: 12, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                reminder['repeat'] != null ? l10n.translate(reminder['repeat'].toString().toLowerCase()) : l10n.translate('none'),
+                                                style: TextStyle(
+                                                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                         trailing: _isSelectionMode 
                                           ? Checkbox(
                                               value: isSelected,
-                                              activeColor: const Color(0xFFEF4444),
+                                              activeColor: Theme.of(context).colorScheme.primary,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                               onChanged: (val) => _toggleSelection(reminder['_id']),
                                             )
-                                          : Row(
-                                              mainAxisSize: MainAxisSize.min,
+                                          : Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
-                                                Switch(
-                                                  value: isActive,
-                                                  activeColor: const Color(0xFFEF4444),
-                                                  onChanged: (val) => _toggleReminder(reminder['_id'], val),
-                                                ),
-                                                PopupMenuButton<String>(
-                                                  icon: Icon(Icons.more_vert, color: isDark ? Colors.grey[400] : const Color(0xFF6B7280)),
-                                                  onSelected: (value) async {
-                                                    if (value == 'edit') {
-                                                       final result = await Navigator.of(context).push(
-                                                        MaterialPageRoute(
-                                                          builder: (context) {
-                                                            final reminderData = Map<String, dynamic>.from(reminder);
-                                                            if (reminderData['id'] == null && reminderData['_id'] != null) {
-                                                              reminderData['id'] = reminderData['_id'];
-                                                            }
-                                                            return AddReminderScreen(reminderToEdit: reminderData);
-                                                          },
-                                                        ),
-                                                      );
-                                                      // Only refresh if reminder was actually updated
-                                                      if (result == true) {
-                                                        // Update only this specific reminder instead of reloading all
-                                                        await _refreshSingleReminder(reminder['_id']);
-                                                      }
-                                                    } else if (value == 'delete') {
-                                                      _deleteReminder(reminder['_id']);
-                                                    }
-                                                  },
-                                                  itemBuilder: (BuildContext context) => [
-                                                    PopupMenuItem(
-                                                      value: 'edit',
-                                                      child: Row(
-                                                        children: [
-                                                          Icon(Icons.edit, color: isDark ? Colors.grey[400] : const Color(0xFF6B7280)),
-                                                          const SizedBox(width: 8),
-                                                          Text(l10n.translate('edit')),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                    PopupMenuItem(
-                                                      value: 'delete',
-                                                      child: Row(
-                                                        children: [
-                                                          const Icon(Icons.delete, color: Color(0xFFEF4444)),
-                                                          const SizedBox(width: 8),
-                                                          Text(l10n.translate('delete')),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
+                                                Transform.scale(
+                                                  scale: 0.8,
+                                                  child: Switch(
+                                                    value: isActive,
+                                                    activeColor: Theme.of(context).colorScheme.primary,
+                                                    onChanged: (val) => _toggleReminder(reminder['_id'], val),
+                                                  ),
                                                 ),
                                               ],
                                             ),

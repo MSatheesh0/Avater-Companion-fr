@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:iconsax/iconsax.dart';
 import '../constants.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'create_avatar_screen.dart';
 import 'login_screen.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:lottie/lottie.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -128,34 +130,61 @@ class _RegisterScreenState extends State<RegisterScreen> {
         builder: (context, locale, _) {
           return Container(
             width: double.infinity,
+            height: double.infinity,
             decoration: BoxDecoration(
-              color: isDark ? Colors.black : const Color(0xFFF3E5F5),
+              gradient: LinearGradient(
+                colors: [
+                  Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                  Theme.of(context).colorScheme.surface,
+                ],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
             ),
             child: SafeArea(
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Image.asset(
-                        'assets/app_icon.png',
-                        height: 120,
-                        width: 120,
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        l10n.translate('create_account'),
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF6A11CB),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: const Duration(milliseconds: 1000),
+                        curve: Curves.elasticOut,
+                        builder: (context, value, childWidget) => Transform.scale(
+                          scale: value,
+                          child: Container(
+                            height: 100,
+                            width: 100,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Lottie.asset(
+                              'assets/lottie/user_profile.json',
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) => Icon(Iconsax.user_add, size: 40, color: Theme.of(context).colorScheme.secondary),
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 24),
+                      Text(
+                        l10n.translate('create_account'),
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: Theme.of(context).colorScheme.onSurface,
+                          letterSpacing: -1,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         l10n.translate('join_start_chatting'),
-                        style: TextStyle(fontSize: 16, color: isDark ? Colors.white70 : Colors.grey[700]),
+                        style: TextStyle(
+                          fontSize: 15, 
+                          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                        ),
                       ),
                       const SizedBox(height: 40),
                       Form(
@@ -165,17 +194,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             _buildTextField(
                               controller: _nameController,
                               hint: l10n.translate('full_name'),
-                              icon: Icons.person_outline,
+                              icon: Iconsax.user_square,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_name');
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             _buildTextField(
                               controller: _emailController,
                               hint: l10n.translate('email'),
-                              icon: Icons.email_outlined,
+                              icon: Iconsax.sms,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_email');
                                 if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
@@ -184,11 +213,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             _buildTextField(
                               controller: _phoneController,
                               hint: l10n.translate('phone_number'),
-                              icon: Icons.phone_outlined,
+                              icon: Iconsax.call,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_phone');
                                 if (!RegExp(r'^[0-9]{10}$').hasMatch(value)) {
@@ -197,11 +226,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             _buildTextField(
                               controller: _dobController,
                               hint: l10n.translate('dob'),
-                              icon: Icons.calendar_today_outlined,
+                              icon: Iconsax.calendar_1,
                               readOnly: true,
                               onTap: () => _selectDate(context),
                               validator: (value) {
@@ -209,11 +238,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
                             _buildTextField(
                               controller: _passwordController,
                               hint: l10n.translate('password'),
-                              icon: Icons.lock_outline,
+                              icon: Iconsax.lock,
                               isPassword: true,
                               validator: (value) {
                                 if (value == null || value.isEmpty) return l10n.translate('enter_password');
@@ -221,45 +250,56 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 30),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 55,
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : _register,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF6A11CB),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(15),
-                                  ),
-                                  elevation: 5,
+                            const SizedBox(height: 32),
+                            ElevatedButton(
+                              onPressed: _isLoading ? null : _register,
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(double.infinity, 60),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: _isLoading
-                                    ? const CircularProgressIndicator()
-                                    : Text(
-                                        l10n.translate('register_caps'),
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+                                elevation: 0,
                               ),
+                              child: _isLoading
+                                  ? const SizedBox(
+                                      height: 24,
+                                      width: 24,
+                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3),
+                                    )
+                                  : Text(
+                                      l10n.translate('register_caps'),
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).pushReplacement(
-                            MaterialPageRoute(builder: (context) => const LoginScreen()),
-                          );
-                        },
-                        child: Text(
-                          l10n.translate('already_account_signin'),
-                          style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF6A11CB)),
-                        ),
+                      const SizedBox(height: 32),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            "Already have an account? ",
+                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(builder: (context) => const LoginScreen()),
+                              );
+                            },
+                            child: Text(
+                              "Sign In",
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -286,36 +326,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
       obscureText: isPassword && _obscurePassword,
       readOnly: readOnly,
       onTap: onTap,
-      style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black),
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
       validator: validator,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white60 : Colors.grey),
-        prefixIcon: Icon(icon, color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : const Color(0xFF6A11CB)),
+        hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+        prefixIcon: Icon(icon, color: Theme.of(context).colorScheme.primary),
         suffixIcon: isPassword
             ? IconButton(
                 icon: Icon(
-                  _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : const Color(0xFF6A11CB),
+                  _obscurePassword ? Iconsax.eye : Iconsax.eye_slash,
+                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4),
+                  size: 20,
                 ),
                 onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
               )
             : null,
-        filled: true,
-        fillColor: Theme.of(context).brightness == Brightness.dark ? Colors.white.withOpacity(0.1) : Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: const BorderSide(color: Color(0xFF6A11CB), width: 2),
-        ),
-        errorStyle: const TextStyle(color: Colors.orangeAccent),
       ),
     );
   }

@@ -18,10 +18,12 @@ import 'create_avatar_screen.dart';
 
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../services/tts_service.dart';
+import '../services/xtts_service.dart';
 import 'voice_selection_screen.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:iconsax/iconsax.dart';
+import 'dart:ui';
 
 class AvatarCompanionHomeScreen extends StatefulWidget {
   const AvatarCompanionHomeScreen({super.key});
@@ -33,7 +35,7 @@ class AvatarCompanionHomeScreen extends StatefulWidget {
 class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
   final _storage = const FlutterSecureStorage();
   final SpeechToText _speechToText = SpeechToText();
-  final TTSService _ttsService = TTSService();
+  final XTTSService _xttsService = XTTSService();
   
   String? _avatarUrl;
   String _lastResponse = "";
@@ -49,37 +51,87 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
   bool _isFirstLoad = true;
   bool _isTalking = false;
   Timer? _actionTimer;
+  Timer? _engagementTimer;
   bool _showDoctorSuggestion = false;
   Map<String, dynamic>? _lastSafetyAlert;
+  DateTime? _lastUserInteraction;
 
   @override
   void initState() {
     super.initState();
     _fetchActiveAvatar();
     _initSpeech();
-    _initTts();
-    _setupTtsListener();
+    _initVoiceListener();
+    _initXtts();
+    _setupXttsListener();
+    _startProactiveEngagement();
+    _lastUserInteraction = DateTime.now();
   }
 
-  void _setupTtsListener() {
-    _ttsService.isSpeakingNotifier.addListener(() {
+  @override
+  void dispose() {
+    _engagementTimer?.cancel();
+    _actionTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startProactiveEngagement() {
+    // Check every 2 minutes if user needs engagement
+    _engagementTimer = Timer.periodic(const Duration(minutes: 2), (timer) {
+      final now = DateTime.now();
+      final timeSinceInteraction = now.difference(_lastUserInteraction ?? now);
+      
+      // If user hasn't interacted for 3+ minutes, send a proactive message
+      if (timeSinceInteraction.inMinutes >= 3 && !_isTalking) {
+        _sendProactiveMessage();
+      }
+    });
+  }
+
+  Future<void> _sendProactiveMessage() async {
+    final prompts = [
+      "Hey! I've been thinking... how are you feeling right now?",
+      "You know what? I'd love to hear about something that made you smile today.",
+      "I'm here for you. Want to talk about anything on your mind?",
+      "Sometimes it helps to just share what's going on. I'm listening.",
+      "How about we do something fun? Tell me about your favorite memory!",
+      "I noticed you've been quiet. Everything okay? I'm here if you need me.",
+      "Let's try something different - what's one thing you're grateful for today?",
+      "You matter to me. How can I support you right now?",
+    ];
+    
+    final random = (DateTime.now().millisecondsSinceEpoch % prompts.length);
+    final message = prompts[random];
+    
+    setState(() {
+      _lastResponse = message;
+      _currentAction = 'wave';
+      _currentEmotion = 'happy';
+    });
+    
+    await _xttsService.speak(message);
+  }
+
+  void _initVoiceListener() {
+    _xttsService.isSpeakingNotifier.addListener(() {
       if (mounted) {
+        final isSpeaking = _xttsService.isSpeakingNotifier.value;
         setState(() {
-          _isTalking = _ttsService.isSpeaking;
+          _isTalking = isSpeaking;
           
-          if (_isTalking) {
-            // Only override with 'talk' if we are currently idle or already talking
-            if (_currentAction == 'idle' || _currentAction == 'talking') {
-              _currentAction = 'talk';
-            }
-          } else {
-            // Reset to idle when speaking finishes
+          if (!isSpeaking) {
+            // When voice stops, return to idle
             _currentAction = 'idle';
             _currentEmotion = 'neutral';
           }
+          // When voice starts, keep the action set by AI metadata
         });
       }
     });
+  }
+
+  void _setupXttsListener() {
+    // This is now handled by _initVoiceListener above
   }
 
   Future<void> _fetchActiveAvatar() async {
@@ -88,7 +140,8 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
       final token = await _storage.read(key: 'jwt_token');
       
       final response = await http.get(
-        Uri.parse(ApiConstants.activeAvatarUrl),
+        // Add timestamp to prevent caching
+        Uri.parse('${ApiConstants.activeAvatarUrl}?t=${DateTime.now().millisecondsSinceEpoch}'),
         headers: {'x-auth-token': token ?? ''},
       );
 
@@ -98,6 +151,10 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
           setState(() {
             _avatarUrl = data['url'];
             _isLoading = false;
+            // Update TTS Gender to match Avatar
+            if (data['gender'] != null) {
+              _xttsService.setGender(data['gender']);
+            }
             // Trigger initial greeting animation
             _currentAction = 'wave';
             _currentEmotion = 'happy';
@@ -113,15 +170,34 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
             }
           });
         }
+      } else if (response.statusCode == 404) {
+        debugPrint('[Avatar] No active avatar found');
+        if (mounted) {
+          setState(() {
+            _avatarUrl = null;
+            _isLoading = false;
+          });
+          
+          // Show message to user
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('No avatar selected. Please create or select an avatar.'),
+              action: SnackBarAction(
+                label: 'Create',
+                onPressed: () {
+                  Navigator.pushNamed(context, '/create-avatar');
+                },
+              ),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
       } else {
         debugPrint('Failed to fetch active avatar: ${response.statusCode}');
         if (mounted) {
           setState(() {
-            // Fallback for debugging animations
-            _avatarUrl = "https://models.readyplayer.me/638df693d72bffc6fa17d4f2.glb"; 
+            _avatarUrl = null;
             _isLoading = false;
-            _currentAction = 'wave';
-            _currentEmotion = 'happy';
           });
         }
       }
@@ -179,8 +255,8 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
     }
   }
 
-  void _initTts() async {
-    await _ttsService.init();
+  void _initXtts() async {
+    await _xttsService.init();
   }
 
   Future<void> _handleMicPress() async {
@@ -275,6 +351,9 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
   Future<void> _sendMessage(String text) async {
     if (text.isEmpty) return;
 
+    // Track user interaction
+    _lastUserInteraction = DateTime.now();
+
     if (mounted) {
       setState(() {
         _lastResponse = ""; 
@@ -352,7 +431,7 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
       }, onDone: () async {
         if (mounted) {
           _onMessageReceived(fullResponse, currentAction, currentEmotion, currentSpeed, currentEyeState);
-          await _ttsService.speak(fullResponse);
+          await _xttsService.speak(fullResponse);
         }
         client.close();
       }, onError: (e) {
@@ -377,30 +456,21 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
       if (reply.isNotEmpty && reply != _lastResponse) {
         _lastResponse = reply;
       }
+      // Store the intended action and emotion for when voice plays
       _currentAction = action;
       _currentEmotion = emotion;
       _currentSpeed = speed;
       _currentEyeState = eyeState;
     });
 
-    // If it's a special action (not idle or talking), revert after 6 seconds
-    if (action != 'idle' && action != 'talk' && action != 'talking') {
-      _actionTimer = Timer(const Duration(seconds: 6), () {
-        if (mounted) {
-          setState(() {
-            // Revert to talk if still speaking, otherwise idle
-            _currentAction = _isTalking ? 'talk' : 'idle';
-          });
-        }
-      });
-    }
+    // No timer needed - the voice listener will handle reverting to idle
   }
 
   void _handleSafetyAlert(Map<String, dynamic> safety) {
     final risk = safety['riskLevel'];
     if (risk == 'Medium' || risk == 'High') {
       setState(() {
-        _showDoctorSuggestion = true;
+        // _showDoctorSuggestion = true; // Disabled per user request
         _lastSafetyAlert = safety;
       });
     }
@@ -487,68 +557,7 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
                       ),
               ),
 
-              // Doctor Suggestion Overlay
-              if (_showDoctorSuggestion)
-                Positioned(
-                  bottom: 180,
-                  left: 20,
-                  right: 20,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.grey[900]!.withOpacity(0.9) : Colors.white.withOpacity(0.9),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.2),
-                          blurRadius: 15,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.info_outline, color: Colors.orange, size: 24),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                l10n.translate('doctor_suggestion_msg'),
-                                style: TextStyle(
-                                  color: isDark ? Colors.white : Colors.black87,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            TextButton(
-                              onPressed: () => setState(() => _showDoctorSuggestion = false),
-                              child: Text(l10n.translate('no_thanks')),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton(
-                              onPressed: _navigateToDoctorBooking,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF8B5CF6),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              child: Text(l10n.translate('book_now')),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // Doctor Suggestion Overlay REMOVED
 
               // 2. Floating Header Bar
               Positioned(
@@ -579,18 +588,11 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.grey[900] : Colors.white.withOpacity(0.2),
+                              color: Colors.white.withOpacity(0.15),
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.08),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: Icon(
-                              Icons.arrow_back,
+                            child: const Icon(
+                              Iconsax.arrow_left,
                               color: Colors.white,
                               size: 20,
                             ),
@@ -679,66 +681,69 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
                         const SizedBox(width: 4),
                         
                         // Action Buttons Group
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Debug Button
-                            GestureDetector(
-                              onTap: _showDebugPanel,
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: isDark ? Colors.grey[900] : Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.bug_report,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            // Voice Selection Button
-                            GestureDetector(
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (context) => const VoiceSelectionScreen()),
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: isDark ? Colors.grey[900] : Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.record_voice_over,
-                                  color: Colors.white,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            // Chat/History Button
-                            GestureDetector(
-                              onTap: () => setState(() => _isChatOpen = true),
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                        Flexible( // Wrap actions in Flexible to prevent overflow
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              // Debug Button
+                              GestureDetector(
+                                onTap: _showDebugPanel,
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(25),
                                   ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.forum_outlined,
-                                  color: Colors.white,
-                                  size: 18,
+                                  child: const Icon(
+                                    Icons.bug_report,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 4),
+                              // Voice Selection Button
+                              GestureDetector(
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (context) => const VoiceSelectionScreen()),
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.grey[900] : Colors.white.withOpacity(0.2),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.record_voice_over,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              // Chat/History Button
+                              GestureDetector(
+                                onTap: () => setState(() => _isChatOpen = true),
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF8B5CF6), Color(0xFF6366F1)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.forum_outlined,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -752,31 +757,38 @@ class _AvatarCompanionHomeScreenState extends State<AvatarCompanionHomeScreen> {
                   bottom: 160,
                   left: 24,
                   right: 24,
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.black.withOpacity(0.9) : Colors.white.withOpacity(0.95),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6).withOpacity(0.15),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface.withOpacity(0.85),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.2),
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 24,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Text(
-                      _lastResponse,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF2D3436),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5,
+                        child: Text(
+                          _lastResponse,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            height: 1.4,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
                       ),
                     ),
                   ),

@@ -8,11 +8,12 @@ import 'services/reminder_service.dart';
 import 'services/notification_service.dart';
 import 'services/background_service.dart';
 import 'services/settings_service.dart';
-import 'services/tts_service.dart';
+import 'services/xtts_service.dart';
 import 'screens/reminder_overlay_screen.dart';
 import 'screens/reminder_overlay_widget.dart';
 import 'screens/splash_screen.dart';
 import 'services/localization_service.dart';
+import 'theme/app_theme.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -48,7 +49,7 @@ Future<void> main() async {
   }
   
   await SettingsService().init(); // Init settings
-  await TTSService().init(); // Pre-load TTS voices for speed
+  await XTTSService().init(); // Initialize XTTS voice service
   runApp(const MyApp());
 }
 
@@ -102,35 +103,8 @@ class _MyAppState extends State<MyApp> {
                     Locale('de'),
                     Locale('ta'),
                   ],
-                  theme: ThemeData(
-                    colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-                    useMaterial3: true,
-                    brightness: Brightness.light,
-                  ),
-                  darkTheme: ThemeData(
-                    colorScheme: ColorScheme.fromSeed(
-                      seedColor: Colors.deepPurple, 
-                      brightness: Brightness.dark,
-                      surface: const Color(0xFF121212),
-                      background: const Color(0xFF121212),
-                      onSurface: Colors.white,
-                      onBackground: Colors.white,
-                    ),
-                    useMaterial3: true,
-                    brightness: Brightness.dark,
-                    scaffoldBackgroundColor: const Color(0xFF121212),
-                    appBarTheme: const AppBarTheme(
-                      backgroundColor: Color(0xFF1E1E1E),
-                      foregroundColor: Colors.white,
-                    ),
-                    cardColor: const Color(0xFF1E1E1E),
-                    textTheme: const TextTheme(
-                      bodyLarge: TextStyle(color: Colors.white, fontSize: 16),
-                      bodyMedium: TextStyle(color: Colors.white70, fontSize: 14),
-                      titleLarge: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                    ),
-                    iconTheme: const IconThemeData(color: Colors.white),
-                  ),
+                  theme: AppTheme.lightTheme,
+                  darkTheme: AppTheme.darkTheme,
                   builder: (context, child) {
                     return MediaQuery(
                       data: MediaQuery.of(context).copyWith(textScaleFactor: textScale),

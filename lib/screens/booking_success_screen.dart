@@ -9,8 +9,9 @@ import 'package:share_plus/share_plus.dart';
 import '../services/notification_service.dart';
 
 class BookingSuccessScreen extends StatefulWidget {
-  final String doctorName;
   final String hospitalName;
+  final String? hospitalAddress;
+  final String? doctorName; 
   final String appointmentId;
   final String date;
   final String qrData;
@@ -18,8 +19,9 @@ class BookingSuccessScreen extends StatefulWidget {
 
   const BookingSuccessScreen({
     super.key,
-    required this.doctorName,
     required this.hospitalName,
+    this.hospitalAddress,
+    this.doctorName,
     required this.appointmentId,
     required this.date,
     required this.qrData,
@@ -46,7 +48,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
     
     await notificationService.scheduleAppointmentReminders(
       appointmentId: intId,
-      doctorName: widget.doctorName,
+      doctorName: widget.hospitalName,
       appointmentTime: widget.appointmentDate,
     );
   }
@@ -96,7 +98,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Your appointment with ${widget.doctorName} has been successfully booked.',
+              'Your appointment at ${widget.hospitalName} has been successfully booked.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, color: Colors.grey[600], height: 1.5),
             ),
@@ -118,9 +120,15 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
               ),
               child: Column(
                 children: [
-                  _buildRow('Doctor', widget.doctorName),
-                  const SizedBox(height: 12),
-                  _buildRow('Hospital', widget.hospitalName),
+                  if (widget.doctorName != null && widget.doctorName!.isNotEmpty) ...[
+                    _buildRow('Professional', widget.doctorName!),
+                    const SizedBox(height: 12),
+                  ],
+                  _buildRow('Facility', widget.hospitalName),
+                  if (widget.hospitalAddress != null) ...[
+                    const SizedBox(height: 12),
+                    _buildRow('Location', widget.hospitalAddress!),
+                  ],
                   const SizedBox(height: 12),
                   _buildRow('Date', widget.date),
                   const SizedBox(height: 12),
@@ -130,7 +138,9 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
                       const Text('Booking ID', style: TextStyle(color: Colors.grey, fontSize: 14)),
                       Flexible(
                         child: Text(
-                          widget.appointmentId.substring(0, 8).toUpperCase(),
+                          widget.appointmentId.length >= 8 
+                              ? widget.appointmentId.substring(0, 8).toUpperCase()
+                              : widget.appointmentId.toUpperCase(),
                           style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2D3142)),
                           overflow: TextOverflow.ellipsis,
                         ),

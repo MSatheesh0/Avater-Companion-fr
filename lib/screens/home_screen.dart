@@ -19,6 +19,7 @@ import 'notifications_screen.dart';
 import 'analysis_screen.dart';
 import '../services/localization_service.dart';
 import '../services/settings_service.dart';
+import 'package:lottie/lottie.dart';
 
 import '../services/reminder_service.dart';
 
@@ -126,83 +127,84 @@ class _HomeScreenState extends State<HomeScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return Scaffold(
-      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : const Color(0xFFF3E5F5),
       body: _isLoading 
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFF43A047)))
+          ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
           : ValueListenableBuilder(
               valueListenable: SettingsService().locale,
               builder: (context, locale, _) {
                 return Column(
                   children: [
-                    // Green Header
+                    // Modern Geometric Header
                     Container(
                       padding: EdgeInsets.only(
                         top: MediaQuery.of(context).padding.top + 20,
-                        bottom: 30,
-                        left: 24,
-                        right: 24,
+                        bottom: 40,
+                        left: 28,
+                        right: 28,
                       ),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF6A11CB), // Brand Purple
-                        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Theme.of(context).colorScheme.primary,
+                            Theme.of(context).colorScheme.primary.withBlue(200),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 10,
-                            offset: Offset(0, 5),
+                            color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
                           ),
                         ],
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.translate('welcome_back'),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                _userName,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
                           Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: IconButton(
-                                  icon: const Icon(Iconsax.notification, color: Colors.white),
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(builder: (context) => const NotificationsScreen()),
-                                    );
-                                  },
-                                ),
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 24,
+                                    backgroundColor: Colors.white.withOpacity(0.2),
+                                    child: const Icon(Iconsax.user, color: Colors.white),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        l10n.translate('welcome_back'),
+                                        style: TextStyle(
+                                          color: Colors.white.withOpacity(0.8),
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      Text(
+                                        _userName,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: IconButton(
-                                  icon: const Icon(Iconsax.logout, color: Colors.white),
-                                  onPressed: () => _handleLogout(context),
-                                ),
+                              Row(
+                                children: [
+                                  _buildHeaderIcon(Iconsax.notification, () {
+                                    Navigator.of(context).push(MaterialPageRoute(builder: (context) => const NotificationsScreen()));
+                                  }),
+                                  const SizedBox(width: 12),
+                                  _buildHeaderIcon(Iconsax.logout, () => _handleLogout(context)),
+                                ],
                               ),
                             ],
                           ),
@@ -216,114 +218,86 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
                         child: Column(
                           children: [
-                            // Grid of Cards
+                            // Premium Grid
                             GridView.count(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               crossAxisCount: 2,
-                              crossAxisSpacing: 20,
-                              mainAxisSpacing: 20,
-                              childAspectRatio: 0.85,
+                              crossAxisSpacing: 16,
+                              mainAxisSpacing: 16,
+                              childAspectRatio: 1.1,
                               children: [
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
                                   l10n.translate('create_avatar'),
                                   Iconsax.user_add,
-                                  const Color(0xFFE8D5FF), // Vibrant Purple
-                                  const Color(0xFF8B5CF6),
+                                  Theme.of(context).colorScheme.primary,
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (context) => const CreateAvatarScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
                                   l10n.translate('companion'),
-                                  Iconsax.user_octagon,
-                                  const Color(0xFFFFD6E8), // Pink
-                                  const Color(0xFFEC4899),
+                                  Iconsax.health,
+                                  Theme.of(context).colorScheme.secondary,
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (context) => const AvatarCompanionHomeScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
-                                  context,
-                                  l10n.translate('profile'),
-                                  Iconsax.user,
-                                  const Color(0xFFD1FAE5), // Mint Green
-                                  const Color(0xFF10B981),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (context) => const UserProfileScreen()),
-                                  ),
-                                ),
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
                                   l10n.translate('ai_chat'),
                                   Iconsax.message_text,
-                                  const Color(0xFFDCEEFF), // Sky Blue
                                   const Color(0xFF3B82F6),
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (context) => const AiChatScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
-                                  l10n.translate('manage_avatar'),
-                                  Iconsax.setting_2,
-                                  const Color(0xFFE0E7FF), // Indigo
-                                  const Color(0xFF6366F1),
+                                  l10n.translate('find_doctors'),
+                                  Iconsax.hospital,
+                                  const Color(0xFF06B6D4),
                                   onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (context) => const ManageAvatarScreen()),
+                                    MaterialPageRoute(builder: (context) => const FindDoctorsScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
+                                _buildPremiumCard(
+                                  context,
+                                  l10n.translate('analysis'),
+                                  Iconsax.chart,
+                                  const Color(0xFF8B5CF6),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(builder: (context) => const AnalysisScreen()),
+                                  ),
+                                ),
+                                _buildPremiumCard(
                                   context,
                                   l10n.translate('reminder_alert'),
-                                  Iconsax.notification,
-                                  const Color(0xFFFFE4E6), // Coral
+                                  Iconsax.notification_bing,
                                   const Color(0xFFEF4444),
                                   hasBadge: true,
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (context) => const MyRemindersScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
-                                  context,
-                                  l10n.translate('find_doctors'),
-                                  Iconsax.hospital,
-                                  const Color(0xFFCFFAFE), // Cyan
-                                  const Color(0xFF06B6D4),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (context) => const FindDoctorsScreen()),
-                                  ),
-                                ),
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
                                   'My Bookings',
                                   Iconsax.calendar_tick,
-                                  const Color(0xFFE0F2F1), // Teal
-                                  const Color(0xFF009688),
+                                  const Color(0xFF10B981),
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute(builder: (context) => const MyAppointmentsScreen()),
                                   ),
                                 ),
-                                _buildExactCard(
+                                _buildPremiumCard(
                                   context,
-                                  l10n.translate('analysis'),
-                                  Iconsax.chart_2,
-                                  const Color(0xFFE1F5FE), // Light Blue
-                                  const Color(0xFF0288D1),
+                                  l10n.translate('profile'),
+                                  Iconsax.user,
+                                  const Color(0xFF64748B),
                                   onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (context) => const AnalysisScreen()),
-                                  ),
-                                ),
-                                _buildExactCard(
-                                  context,
-                                  l10n.translate('settings'),
-                                  Iconsax.setting,
-                                  const Color(0xFFFEF3C7), // Amber
-                                  const Color(0xFFD97706),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(builder: (context) => const SettingsScreen()),
+                                    MaterialPageRoute(builder: (context) => const UserProfileScreen()),
                                   ),
                                 ),
                               ],
@@ -340,75 +314,135 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildExactCard(
+  Widget _buildHeaderIcon(IconData icon, VoidCallback onTap) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: IconButton(
+        icon: Icon(icon, color: Colors.white, size: 22),
+        onPressed: onTap,
+      ),
+    );
+  }
+
+  Widget _buildPremiumCard(
     BuildContext context,
     String title,
     IconData icon,
-    Color bgColor,
-    Color iconColor, {
+    Color accentColor, {
     required VoidCallback onTap,
     bool hasBadge = false,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(35), // Very rounded corners
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.4), // Semi-transparent white circle
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    color: iconColor,
-                    size: 36,
-                  ),
+    bool isHovered = false;
+    
+    return StatefulBuilder(
+      builder: (context, setCardState) => MouseRegion(
+        onEnter: (_) => setCardState(() => isHovered = true),
+        onExit: (_) => setCardState(() => isHovered = false),
+        child: GestureDetector(
+          onTapDown: (_) => setCardState(() => isHovered = true),
+          onTapUp: (_) => setCardState(() => isHovered = false),
+          onTapCancel: () => setCardState(() => isHovered = false),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            transform: Matrix4.identity()
+              ..translate(0.0, isHovered ? -8.0 : 0.0)
+              ..scale(isHovered ? 1.05 : 1.0),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isHovered 
+                    ? accentColor.withOpacity(0.3) 
+                    : Theme.of(context).dividerColor.withOpacity(0.05),
+                width: isHovered ? 2 : 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: isHovered 
+                      ? accentColor.withOpacity(0.15) 
+                      : Colors.black.withOpacity(0.03),
+                  blurRadius: isHovered ? 20 : 10,
+                  offset: Offset(0, isHovered ? 10 : 4),
                 ),
-                if (hasBadge)
-                  Positioned(
-                    top: -5,
-                    right: -5,
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFF7043),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Text(
-                        '1',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
-            const SizedBox(height: 15),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).brightness == Brightness.dark 
-                    ? Colors.black87 // Keep dark for readability on light card backgrounds
-                    : const Color(0xFF455A64), 
-              ),
+            child: Stack(
+              children: [
+                // Background Decorative Element
+                Positioned(
+                  right: -10,
+                  top: -10,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    width: isHovered ? 80 : 60,
+                    height: isHovered ? 80 : 60,
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(isHovered ? 0.1 : 0.05),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: isHovered ? 60 : 50,
+                        height: isHovered ? 60 : 50,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              icon,
+                              color: accentColor,
+                              size: isHovered ? 32 : 28,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.onSurface,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ),
+                          if (hasBadge)
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
